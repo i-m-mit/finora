@@ -121,8 +121,9 @@ export function Overview({
         <p className="hint">
           Based on recorded activity only. Bank and card positions include
           opening balances and prior years, independent of category and start
-          date. Cash flow excludes own transfers and includes card payments. No
-          tax estimates.
+          date. Cash flow excludes own transfers and includes card payments.
+          Matched salary uses gross pay on the payslip date and net cash on the
+          bank date. No tax estimates.
         </p>
       )}
       {Number(data.metrics.Review) > 0 && (

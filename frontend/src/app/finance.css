@@ -696,3 +696,166 @@ input[type="file"]::file-selector-button {
     justify-content: flex-start;
   }
 }
+
+.pay-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+}
+.pay-stats strong {
+  font-size: clamp(19px, 2vw, 26px);
+  overflow-wrap: anywhere;
+}
+.pay-sources {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.pay-source {
+  font-size: 13px;
+  color: var(--green);
+  gap: 4px;
+  justify-content: flex-start;
+  min-height: 30px;
+}
+.pay-source svg {
+  flex-shrink: 0;
+}
+.pay-month {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) minmax(110px, auto);
+  gap: 4px 14px;
+  align-items: center;
+  font-size: 14px;
+}
+.pay-month b {
+  text-align: right;
+}
+.pay-month .pay-sources {
+  grid-column: 2/-1;
+}
+.pay-track,
+.pay-track div {
+  height: 8px;
+  background: var(--paper);
+  border-radius: 8px;
+}
+.pay-track div {
+  background: var(--green);
+}
+.pay-line {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  margin-top: 4px;
+}
+.pay-lines {
+  max-height: 38vh;
+  overflow: auto;
+  padding: 8px 14px;
+  background: var(--paper);
+}
+.pay-lines p + p {
+  margin-top: 10px;
+}
+.pay-lines small {
+  color: var(--muted);
+}
+.pay-toolbar .control,
+.employment .control {
+  height: 42px;
+}
+.pay-toolbar label,
+.employment fieldset,
+.employment .control,
+.pay-check > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.pay-check,
+.pay-inputs {
+  margin-top: 12px;
+}
+.pay-amounts {
+  align-items: end;
+}
+.employment .review-row strong {
+  font-size: 15px;
+}
+.employment .pay-warning {
+  color: #96521a;
+}
+[data-theme="dark"] .pay-warning {
+  color: #f1c98d;
+}
+@media (max-width: 560px) {
+  .pay-month {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pay-month .pay-sources,
+  .pay-track {
+    grid-column: 1/-1;
+  }
+  .pay-track {
+    grid-row: 2;
+  }
+  .pay-toolbar .tools {
+    width: 100%;
+    gap: 6px;
+  }
+  .pay-toolbar .tools button {
+    font-size: 12px;
+    flex: auto;
+    padding: 8px 5px;
+    gap: 3px;
+  }
+  .pay-check,
+  .pay-inputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay-amounts {
+    gap: 8px;
+  }
+  .pay-amounts label {
+    font-size: 12px;
+  }
+}
+@media print {
+  .employment .pay-bank .secondary {
+    display: none;
+  }
+  .workspace:has(.employment) {
+    display: block;
+    --ink: #151b2a;
+    --paper: white;
+    --card: white;
+    --muted: #404c5d;
+    --green: #145742;
+    color: var(--ink);
+  }
+  .workspace:has(.employment)
+    :is(
+      header,
+      aside,
+      .pay-toolbar,
+      .back,
+      .tools:not(.pay-bank),
+      .inner > h1,
+      dialog
+    ) {
+    display: none;
+  }
+  .workspace:has(.employment) .inner {
+    padding: 0;
+  }
+  .employment .panel {
+    padding: 12px 0;
+    box-shadow: none;
+    border: none;
+  }
+  .employment .review-row {
+    break-inside: avoid;
+  }
+  .employment .pay-source {
+    color: var(--ink);
+  }
+}

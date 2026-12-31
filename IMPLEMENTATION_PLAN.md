@@ -1,7 +1,7 @@
 # Finora implementation plan
 Approved roadmap · 30 December 2026. Single-user, local-first personal accounting and Indian ITR preparation. Each phase ends in a usable product; verify the listed exit conditions before declaring completion. See [architecture](ARCHITECTURE.md), [schema](DATABASE_SCHEMA.md), [security](SECURITY.md), [testing](TESTING.md) and [live status](PROGRESS.md).
 
-Milestone status, 31 December 2026: Phases 0–4 complete with generic layouts. Next: Phase 5 (employment). Institution-specific adapters await representative fixtures. Verification results and outstanding constraints are in [progress](PROGRESS.md).
+Milestone status, 31 December 2026: Phases 0–5 complete with generic layouts and confirmed evidence. Next: Phase 6 (Tax MVP). Institution-specific adapters await representative fixtures. Verification results and outstanding constraints are in [progress](PROGRESS.md).
 
 | Phase | Scope and acceptance | Verification target | Complexity / 5 |
 |---|---|---|---|

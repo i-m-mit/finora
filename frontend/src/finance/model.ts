@@ -1,6 +1,7 @@
 import { formatPaise, type Profile } from "../lib/model";
 export type Page =
   | "Dashboard"
+  | "Employment"
   | "Review"
   | "Transactions"
   | "Bank accounts"
@@ -36,6 +37,9 @@ export type Suggestion = {
 };
 export type Split = { ledger: string; amount: string; category: string };
 export type Entry = {
+  slip: number | null;
+  reporting_day: string;
+  pay_period: Year | null;
   archived: number;
   pending: number | null;
   matched: number | null;
@@ -56,6 +60,13 @@ export type Entry = {
   source_row: number | null;
 };
 export type History = {
+  pay_links: {
+    id: number;
+    slip: number;
+    day: string;
+    name: string;
+    reason: string | null;
+  }[];
   matches: {
     id: number;
     kind: string;

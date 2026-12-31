@@ -350,6 +350,7 @@ function Activity({
           const simple =
             !r.archived &&
             !r.matched &&
+            !r.slip &&
             r.splits.length === 1 &&
             !["Loan repayment", "EMI instalment"].includes(r.treatment);
           return (
@@ -393,7 +394,9 @@ function Activity({
                   · {s.reason}
                 </p>
               )}
-              {r.archived ? (
+              {r.slip ? (
+                <p>Matched salary · manage this credit in Employment.</p>
+              ) : r.archived ? (
                 <p>Reactivate this account to make changes.</p>
               ) : (
                 <div className="tools">

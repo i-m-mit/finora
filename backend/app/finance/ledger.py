@@ -180,6 +180,12 @@ def reverse(con: Connection, event: int, body: Reversal) -> Row:
         "SELECT 1 FROM active_matches WHERE debit=? OR credit=?", (event, event)
     ).first():
         raise Problem("Unlink the match in Review before changing this transaction.")
+    if con.exec_driver_sql(
+        "SELECT 1 FROM active_pay_links WHERE event=?", (event,)
+    ).first():
+        raise Problem(
+            "Unlink this credit in Employment before changing the transaction."
+        )
     account(con, old["account"])
     lines = [
         (r.ledger, r.category, -r.amount)
@@ -310,6 +316,15 @@ def history(con: Connection, event: int) -> Row:
         "mapping": mapping,
         "evidence": json.loads(source["evidence"]),
         "entries": entries,
+        "pay_links": [
+            dict(link)
+            for link in con.exec_driver_sql(
+                """SELECT p.id,p.slip,r.day,e.name,u.reason
+            FROM pay_links p JOIN pay_records r ON r.id=p.slip JOIN employer_revisions e ON e.id=r.employer_revision
+            LEFT JOIN pay_unlinks u ON u.link=p.id WHERE p.event=? ORDER BY p.id DESC""",
+                (event,),
+            ).mappings()
+        ],
         "matches": [
             dict(m)
             for m in con.exec_driver_sql(

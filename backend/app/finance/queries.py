@@ -62,10 +62,14 @@ def accounts(con: Connection, end: str) -> list[Row]:
 def projection(con: Connection, f: Filters) -> tuple[str, Row]:
     start, end = dates(con, f)
     balance = f.metric in BALANCES
-    where = ["j.day<=:end"]
+    # Earnings belong to the payslip period. Bank movement stays on its actual day.
+    income = f.metric == "Income"
+    day = "coalesce(pay.day,j.day)" if income else "j.day"
+    year = "coalesce(pay.period,j.period)" if income else "j.period"
+    where = [day + "<=:end"]
     params: Row = {"start": start, "end": end, "period": f.period}
     if not balance:
-        where.extend(["j.period=:period", "j.day>=:start", "j.treatment<>'Opening'"])
+        where.extend([year + "=:period", day + ">=:start", "j.treatment<>'Opening'"])
     if f.matched_only:
         where.append(
             "EXISTS(SELECT 1 FROM active_matches m WHERE m.debit=j.event OR m.credit=j.event)"
@@ -77,7 +81,7 @@ def projection(con: Connection, f: Filters) -> tuple[str, Row]:
         where.append("j.treatment=:treatment")
         params["treatment"] = f.treatment
     if f.month:
-        where.append("substr(j.day,1,7)=:month")
+        where.append(f"substr({day},1,7)=:month")
         params["month"] = f.month
     if f.query.strip():
         where.append("""(instr(lower(j.description||' '||j.reference||' '||j.notes||' '||a.name),lower(:q))>0 OR
@@ -88,6 +92,16 @@ def projection(con: Connection, f: Filters) -> tuple[str, Row]:
         params["category"] = f.category
         value = "(SELECT -sum(l.amount) FROM lines l WHERE l.entry=j.id AND l.category=:category)"
         where.append(value + " IS NOT NULL")
+    if income:
+        value = (
+            "(SELECT -sum(l.amount) FROM lines l WHERE l.entry=j.id AND l.ledger='Income'"
+            + (" AND l.category=:category" if f.category else "")
+            + ")"
+        )
+        where.append(value + " IS NOT NULL")
+    elif f.category and not balance:
+        where.append("(pay.id IS NULL OR :category='Salary')")
+        value = f"CASE WHEN pay.id IS NOT NULL THEN j.amount ELSE {value} END"
     if f.metric == "Expenditure":
         category = " AND l.category=:category" if f.category else ""
         value = f"(SELECT -sum(l.amount) FROM lines l WHERE l.entry=j.id AND l.ledger='Expense'{category})"
@@ -96,9 +110,9 @@ def projection(con: Connection, f: Filters) -> tuple[str, Row]:
         where.append(METRICS[f.metric])
     source = REVERSED if f.reversed_only else "current_entries"
     return (
-        f"""SELECT j.*,a.name,a.kind,a.archived,({METRICS["Review"]}) AS pending,
+        f"""SELECT j.*,a.name,a.kind,a.archived,pay.slip,pay.period AS pay_period,{day} AS reporting_day,({METRICS["Review"]}) AS pending,
         (SELECT m.id FROM active_matches m WHERE m.debit=j.event OR m.credit=j.event LIMIT 1) AS matched,{value} AS contribution FROM {source} j
-        JOIN accounts a ON a.id=j.account WHERE {" AND ".join(where)}""",
+        JOIN accounts a ON a.id=j.account LEFT JOIN active_pay_links pay ON pay.entry=j.id WHERE {" AND ".join(where)}""",
         params,
     )
 
@@ -106,10 +120,10 @@ def projection(con: Connection, f: Filters) -> tuple[str, Row]:
 def transactions(con: Connection, f: Filters) -> Row:
     sql, params = projection(con, f)
     order = {
-        "Newest": "day DESC,id DESC",
-        "Oldest": "day,id",
-        "Highest": "contribution DESC,id",
-        "Lowest": "contribution,id",
+        "Newest": "reporting_day DESC,j.id DESC",
+        "Oldest": "reporting_day,j.id",
+        "Highest": "contribution DESC,j.id",
+        "Lowest": "contribution,j.id",
     }[f.sort]
     # Python integers avoid overflowing SQLite's 64-bit SUM across many entries.
     count = total = 0
@@ -167,6 +181,7 @@ def dashboard(con: Connection, f: Filters) -> Row:
         if not f.account or f.account == a["id"]:
             totals[BALANCES[int(a["kind"] == "Card")]] += balance
     sql, params = projection(con, f)
+    has_income = False
     for key in METRICS:
         if key in BALANCES:
             continue
@@ -175,14 +190,16 @@ def dashboard(con: Connection, f: Filters) -> Row:
             con, f.model_copy(update={"metric": key})
         )
         for row in con.execute(text(metric_sql), metric_params):
+            has_income = key == "Income" or has_income
             val = int(row.contribution) * sign
             totals[key] += 1 if key == "Review" else val
             if key in ("Income", "Expenditure", "Cash flow"):
                 m = monthly.setdefault(
-                    row.day[:7], {"Income": 0, "Expenditure": 0, "Cash flow": 0}
+                    row.reporting_day[:7],
+                    {"Income": 0, "Expenditure": 0, "Cash flow": 0},
                 )
                 m[key] += val
-    has_records = bool(
+    has_records = has_income or bool(
         con.execute(text(f"SELECT 1 FROM ({sql}) LIMIT 1"), params).first()
     )
     for part in con.execute(
@@ -194,7 +211,7 @@ def dashboard(con: Connection, f: Filters) -> Row:
     categories = {v for group in CATEGORIES.values() for v in group}
     categories.update(
         con.exec_driver_sql(
-            "SELECT DISTINCT category FROM lines WHERE category IS NOT NULL AND category!='Opening balance'"
+            "SELECT DISTINCT category FROM lines WHERE category IS NOT NULL AND category!='Opening balance' AND ledger!='Clearing:Payroll'"
         ).scalars()
     )
     return {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { PaySource } from "./PaySource";
 import { Select } from "../components/Fields";
 import { request, message } from "../lib/api";
 import {
@@ -35,7 +36,10 @@ export function Modal({
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={(event) => {
+        event.stopPropagation();
+        close();
+      }}
       className="finance-modal"
     >
       <div className="spread">
@@ -650,22 +654,38 @@ export function Evidence({
           </small>
         </section>
       ))}
+      {data.pay_links.map((link) => (
+        <div key={link.id} className="fields">
+          <PaySource
+            id={link.slip}
+            label={link.name + " · payslip " + dateLabel(link.day)}
+          />
+          <small>
+            {link.reason
+              ? "Unlinked: " + link.reason
+              : "Unlink in Employment before editing this credit."}
+          </small>
+        </div>
+      ))}
       {!!r.matched && (
         <p className="hint">
           Linked transaction · use Review → Matched to inspect or unlink before
           editing.
         </p>
       )}
-      {editable && !r.matched && r.treatment !== "Opening" && (
-        <div className="spread">
-          <button className="back danger" onClick={() => toggle(!undo)}>
-            Reverse transaction
-          </button>
-          <button className="primary" onClick={edit}>
-            Edit transaction
-          </button>
-        </div>
-      )}
+      {editable &&
+        !data.pay_links.some((l) => !l.reason) &&
+        !r.matched &&
+        r.treatment !== "Opening" && (
+          <div className="spread">
+            <button className="back danger" onClick={() => toggle(!undo)}>
+              Reverse transaction
+            </button>
+            <button className="primary" onClick={edit}>
+              Edit transaction
+            </button>
+          </div>
+        )}
       {undo && (
         <form
           className="fields"

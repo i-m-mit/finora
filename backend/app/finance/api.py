@@ -10,9 +10,20 @@ from sqlalchemy import Connection
 
 from app import database as db
 from app.domain import Input, Period, Unlock
-from app.finance import classification, imports, ledger, queries, reconciliation, vault
+from app.finance import (
+    classification,
+    employment,
+    imports,
+    ledger,
+    pay_report,
+    queries,
+    reconciliation,
+    vault,
+)
 from app.finance.extraction import extract
 from app.finance.ledger import Row
+from app.finance.pay_reader import read_pay
+from app.finance.pay_schema import Employer, PayLink, PayRecord, ReadPay
 from app.finance.schemas import (
     Account,
     Candidates,
@@ -59,6 +70,66 @@ def routes(
     def transaction(req: Request) -> Iterator[Connection]:
         with session.mutex, db.transaction(workspace.path, authorise(req)) as con:
             yield con
+
+    @api.get("/employment/{year}")
+    def employment_report(req: Request, year: Period) -> Row:
+        with transaction(req) as con:
+            return pay_report.summary(con, year)
+
+    @api.post("/employers")
+    def save_employer(req: Request, body: Employer) -> Row:
+        with transaction(req) as con:
+            return employment.employer(con, body)
+
+    @api.post("/pay/read")
+    def read(req: Request, body: ReadPay) -> Row:
+        with transaction(req) as con:
+            raw, name = vault.original(con, body.version)
+        result = read_pay(
+            extract(
+                raw,
+                name,
+                body.password.get_secret_value(),
+                mode="employment",
+                force=body.force_ocr,
+            )
+        )
+        with transaction(req) as con:
+            vault.original(con, body.version)
+            return result
+
+    @api.post("/pay")
+    def save_pay(req: Request, body: PayRecord) -> Row:
+        extraction = read(req, body.source) if body.source else {}
+        with transaction(req) as con:
+            return employment.save(con, body, extraction)
+
+    @api.get("/pay/{number}")
+    def pay_source(req: Request, number: Identifier) -> Row:
+        with transaction(req) as con:
+            return employment.detail(con, number)
+
+    @api.post("/pay/{number}/withdraw")
+    def remove_pay(req: Request, number: Identifier, body: Undo) -> Row:
+        with transaction(req) as con:
+            employment.withdraw(con, number, body)
+            return {"withdrawn": number}
+
+    @api.get("/pay/{number}/credits")
+    def salary_candidates(req: Request, number: Identifier) -> list[Row]:
+        with transaction(req) as con:
+            return employment.credits(con, number)
+
+    @api.post("/pay-links")
+    def match_salary(req: Request, body: PayLink) -> Row:
+        with transaction(req) as con:
+            return employment.link(con, body)
+
+    @api.post("/pay-links/{number}/unlink")
+    def unlink_salary(req: Request, number: Identifier, body: Undo) -> Row:
+        with transaction(req) as con:
+            employment.unlink(con, number, body)
+            return {"unlinked": number}
 
     @api.post("/accounts")
     def add_account(req: Request, body: Account) -> Row:

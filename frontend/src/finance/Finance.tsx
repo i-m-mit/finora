@@ -12,6 +12,7 @@ import {
   Field,
   Modal,
 } from "./Forms";
+import { Employment } from "./Employment";
 import { Review } from "./Review";
 import { Overview } from "./Overview";
 import { Documents } from "./Documents";
@@ -171,10 +172,14 @@ function Ledger({
         {!data.rows.length && <p>No transactions match this selection.</p>}
         {data.rows.map((r) => (
           <button key={r.id} className="movement" onClick={() => inspect(r)}>
-            <span>{dateLabel(r.day)}</span>
+            <span>{dateLabel(r.reporting_day)}</span>
             <span>
               <b>{r.description}</b>
               <small>
+                {r.slip &&
+                  (filter.metric === "Income"
+                    ? "Gross pay · bank " + dateLabel(r.day) + " · "
+                    : "Net pay · ")}
                 {r.name} ·{" "}
                 {r.batch
                   ? "Batch #" + r.batch + " · Row " + r.source_row
@@ -324,7 +329,9 @@ export function Finance({
           {notice}
         </p>
       )}
-      {page === "Review" ? null : home || ledger || page === "Import centre" ? (
+      {page === "Review" || page === "Employment" ? null : home ||
+        ledger ||
+        page === "Import centre" ? (
         empty ? (
           <div className="get-started">
             <div>
@@ -478,6 +485,12 @@ export function Finance({
         </>
       ) : ledger ? (
         <Ledger filter={filter} user={user} inspect={inspect} change={change} />
+      ) : page === "Employment" ? (
+        user.private ? (
+          <p>Turn off privacy mode to view employment details.</p>
+        ) : (
+          <Employment key={user.period} year={user.period} />
+        )
       ) : page === "Review" ? (
         user.private ? (
           <p>Turn off privacy mode to review financial details.</p>

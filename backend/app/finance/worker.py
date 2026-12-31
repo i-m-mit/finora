@@ -68,6 +68,16 @@ def process(
         rows = read(raw, filename)
         if not any(len(row) > 1 for row in rows.values()):
             raise Problem("Expected tabular data with at least two columns.")
+        if mode == "employment":
+            return {
+                "pages": [
+                    [
+                        1,
+                        "Spreadsheet",
+                        [[" | ".join(row), 100] for row in rows.values()],
+                    ]
+                ]
+            }
         if mode == "parse":
             return {"rows": rows, "meta": {}, "parser": "generic-2"}
         return {
@@ -75,7 +85,7 @@ def process(
                 :20000
             ]
         }
-    if ext == ".json" and mode != "parse":
+    if ext == ".json" and mode not in ("parse", "employment"):
         if not isinstance(json.loads(raw), (dict, list)):
             raise Problem("Choose a JSON object or array.")
         return {"text": raw.decode("utf-8-sig")[:20000]}
@@ -91,7 +101,7 @@ def process(
         ):
             raise Problem("Use a matching single image up to 16 megapixels.")
         image = ImageOps.exif_transpose(im).convert("RGB")
-        if mode != "parse":
+        if mode not in ("parse", "employment"):
             return preview(image, 1)
         pages.append((1, "OCR", ocr(image)))
     elif ext == ".pdf" and raw.startswith(b"%PDF-"):
@@ -145,6 +155,8 @@ def process(
                 sheet.close()
     else:
         raise Problem("Unsupported file or content does not match its extension.")
+    if mode == "employment":
+        return {"pages": pages}
     return statement_rows(pages)
 
 

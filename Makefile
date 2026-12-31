@@ -56,3 +56,7 @@ background update status stop restart uninstall:
 
 open:
 	/usr/bin/open http://finora.localhost:3100/
+
+.PHONY: test-salary test-certificates
+test-salary test-certificates:
+	cd backend && $(PY) -m pytest -q tests/test_$(@:test-%=%).py

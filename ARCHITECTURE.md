@@ -15,6 +15,9 @@ flowchart TD
   Worker --> PDFium
   Worker --> Tesseract
   Services --> Ledger[Balanced ledger and projections]
+  Services --> Payroll[Employment evidence and checks]
+  Payroll --> Vault
+  Payroll -->|confirmed settlement| Ledger
   Ledger --> SQLCipher
   Ledger -. future .-> Facts[Confirmed tax facts]
   Facts --> Rules[Verified tax engine]
@@ -40,3 +43,8 @@ New observations can support an existing event without duplicating its posting. 
 
 ## macOS login service
 The [service manager](backend/app/service.py) installs a private release under `~/Library/Application Support/FinoraService` and a LaunchAgent at `~/Library/LaunchAgents/local.finora.server.plist`. It builds the UI in a temporary directory, syncs a locked runtime environment, and copies backend sources and migrations. A per-user lock serialises service changes. The previous release stays available until the new process owns the loopback socket and answers health and application probes. Failure during startup triggers a rollback attempt. The agent starts Python directly, not a shell, build command or Git client. It depends on the installed Python runtime and local OCR tools. The separate encrypted workspace does not move. Profile migrations still run on setup, unlock or restore, not on deployment.
+
+## Employment boundary
+[Contracts](backend/app/finance/pay_schema.py), [label extraction](backend/app/finance/pay_reader.py), [confirmed records and settlements](backend/app/finance/employment.py) and [comparisons](backend/app/finance/pay_report.py) are separate. Read suggestions are not facts. Confirmation re-reads the selected immutable version and saves the original extraction separately from reviewed amounts. The report groups active slips by employer and recognition month. It compares cumulative values without adding them to monthly pay, offsets declared prior amounts only in comparisons and retains source IDs for each side. Missing operands are not treated as zeros. Partial annual breakdowns sum recorded fields only. The report is not a tax computation.
+
+Only a confirmed settlement changes the journal. Replace, never supplement, a bank credit with a balanced posting: debit the bank for net, debit payroll clearing for the difference and credit income for gross. Income projections use the active slip's date and income line; account positions, transaction browsing and cash flow retain the actual bank date and net. A correction, import withdrawal or ordinary match cannot independently change a linked credit. Unlinking restores its original allocation with compensating entries. No payroll record creates a tax fact.

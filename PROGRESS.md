@@ -1,10 +1,27 @@
 # Progress · 31 December 2026
-**Phase 4 — accounting MVP implemented and verified.** Running locally at [finora.localhost:3100](http://finora.localhost:3100/). See [using Review](README.md#review-and-reconciliation), the [roadmap](IMPLEMENTATION_PLAN.md) and [test guide](TESTING.md).
+**Phase 5 — employment implemented and verified for generic labelled inputs.** Running locally at [finora.localhost:3100](http://finora.localhost:3100/). See [using Employment](README.md#employment-and-salary-reconciliation), the [roadmap](IMPLEMENTATION_PLAN.md) and [test guide](TESTING.md).
+
+## Phase 5 delivery · 31 December 2026
+- Encrypted 0005 adds job revisions, payroll evidence, components, withdrawals and reversible credit links. Employment supports multiple jobs, labelled document extraction or manual transcription, monthly and YTD review, correction history, missing completed months, component trends and employer/annual breakdowns.
+- Reconciliation compares components, net pay, earlier employer amounts, salary and non-salary certificates, quarterly TDS, employer-specific government evidence and proof totals. Mismatches show separate amounts, explanations and linked sources. Personal print/PDF output identifies the year and scope; no official forms or tax results are generated.
+- A confirmed bank settlement replaces the existing classification rather than adding a second credit. Income follows the payslip date and gross amount, cash follows the actual payment. Unlink restores original postings. Certificates, proofs, YTD and government figures are not extra income.
+
+## Phase 5 verification
+- Installed dependencies were sufficient. Doctor, Ruff, ESLint, strict mypy and TypeScript, and the static production build passed. Editor diagnostics were unavailable. Verified 0004 → 0005 and the encrypted pre-upgrade snapshot on disposable profiles; portable restore reproduced the active match and original file.
+- **73 backend tests passed** with native disposable Keychain coverage (72 plus one opt-in skip normally), **2 Vitest tests passed**. Focused subsets: 16 salary, 8 certificates, 6 accounting reconciliation and 26 financial invariants. Checked ₹1,00,000 gross with ₹85,000 cash, cross-year settlement, prior pay, TDS differences, multiple receipts, encrypted and scanned PDFs, spreadsheet column order, conflicting values and duplicate evidence.
+- **6 Chromium workflows passed** with synthetic data. Checked 320, 375 and 1280 px layouts, empty states, invalid dates and amounts, CSV review, multiple jobs, linked source dialogs, corrections, withdrawals, both periods, dark mode, privacy, lock and printable PDF output. Fixed Escape closing both nested evidence dialogs. No real financial documents or live profile used.
+
+- Updated the managed local release via `make update`; `make status` confirmed the agent running at login. Reloaded the named URL in the browser at 860 px: no horizontal overflow, health 200, employment 401 without an unlocked session. Setup remained unconfigured.
+
+## Phase 5 limits and next work
+Generic labelled inputs and English OCR require review, not certified employer layouts. One active payslip per job/month and one exact positive bank credit per link. Split payments, adjustments spanning several slips and structured government feeds are not automated. Annual salary certificates can be combined or separate parts, not both. Use one non-salary certificate per job/quarter and one government summary per job/year for each of salary and non-salary. Only confirmed monthly values contribute to salary totals; missing coverage is explicit. Manual receipts are user-identified. No tax eligibility, liability or filing support. Earlier accounting and recovery limits still apply.
+
+**Next: Phase 6 — Tax MVP.** Verify each period’s official evidence and independent boundary cases before enabling any calculation, eligibility, credits or regime comparison. See the [tax register](TAX_RULES.md).
 
 ## Local access and background updates · 31 December 2026
 - Installed and started the per-user macOS login agent. The local resolver already maps finora.localhost to loopback. No hosts-file change, public DNS or network exposure. Both the named and numeric address work, with exact same-origin checks. See [commands](README.md#background-service-and-updates).
 - Verified stop, restart, real checkout update, status, repeat foreground launch, plist validation and the managed PID listening only on 127.0.0.1:3100. Reloaded the named URL after updating: health and session bootstrap 200, protected rules 401 while locked. No live profile created or unlocked.
-- Lint, strict types and production builds passed. 49 backend tests passed with disposable Keychain coverage (48 plus one skipped in normal mode), 2 Vitest and 5 Chromium workflows passed. Accounting ran via the named host; tests cover invalid hosts, mixed origins, rollback and mobile layouts. Login registration was verified without logging out or rebooting. Updates are manual, not scheduled. Phase 5 remains next.
+- Lint, strict types and production builds passed. 49 backend tests passed with disposable Keychain coverage (48 plus one skipped in normal mode), 2 Vitest and 5 Chromium workflows passed. Accounting ran via the named host; tests cover invalid hosts, mixed origins, rollback and mobile layouts. Login registration was verified without logging out or rebooting. Updates are manual, not scheduled.
 
 ## Phase 4 delivery
 - Encrypted migration 0004 adds rule revisions, flags and reversible matches. New imports show proposed and automatic decisions before confirmation. Ambiguous rules, payment cues and unknown credits stay in review unless explicitly resolved. Editable merchant, reference, keyword and exact rules, prior corrections, recurring approvals, filterable queue and bulk classification work locally.
@@ -17,10 +34,8 @@
 - Confirmed a ₹1,00,000 own transfer across years adds no income or spending, a ₹50,000 card purchase plus repayment costs ₹50,000 once, and a ₹5,000 expense less a ₹2,000 refund contributes ₹3,000. Checked repeated credits, stale decisions, overlap, legitimate repeats, charge limits, mixed allocations and import rollback.
 - **5 Chromium workflows passed** against both staged and final production exports. Fixed category submission and narrow review controls, then checked empty, mixed-selection and invalid-charge errors, rule edits, source drill, matching, unlink history, privacy and lock. Inspected 320, 375 and 1280 px review layouts. Restarted the local app and verified repeat startup, setup at 1152 px without overflow, health 200 and locked rules 401. Synthetic data only; no live profile created or unlocked.
 
-## Current limits and next work
+## Phase 4 limitations
 Scores are deterministic hints, not probabilities. Confirm each link; transfer and payment legs must be equal and opposite. Multiple payments may settle a bill. Returns apply in remaining split order. EMI conversion expects a full card credit; instalments and charges are entered from evidence, not automatically scheduled. No market valuation, gain calculation or tax assessment. Generic document layouts and English OCR only; institution-specific fixtures, second-Mac recovery, other browser engines and independent security review remain outstanding. The Starlette test-client deprecation warning remains.
-
-**Next: Phase 5 — employment.** Add multiple employers, payroll components, monthly and year-to-date figures, certificate and net-pay reconciliation, prior-employer matching and discrepancy views. Not started.
 
 ## Phase 3 record
 

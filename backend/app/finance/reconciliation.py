@@ -110,7 +110,7 @@ def candidates(con: Connection, body: Candidates) -> Row:
     for row in con.exec_driver_sql(
         """SELECT j.event,j.id,j.amount,j.day,j.description,j.reference,j.treatment,j.notes,j.batch,
         j.account,a.name,a.suffix,a.kind,a.archived FROM current_entries j JOIN accounts a ON a.id=j.account
-        WHERE j.treatment<>'Opening' AND (j.amount<0)=? ORDER BY j.day DESC,j.id DESC""",
+        WHERE j.treatment<>'Opening' AND NOT EXISTS(SELECT 1 FROM active_pay_links p WHERE p.event=j.event) AND (j.amount<0)=? ORDER BY j.day DESC,j.id DESC""",
         (origin["amount"] > 0,),
     ).mappings():
         other = dict(row)

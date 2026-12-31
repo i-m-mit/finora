@@ -44,3 +44,18 @@ For POST /imports, a stored version replaces filename and data. Optional passwor
 Money inputs are decimal rupee strings; computed amounts in responses are integer paise strings. Raw evidence preserves original units. Expenditure, card debt and investment drill-downs show signed account movements but total them in the dashboard convention. Review counts unclassified or flagged records once. Loan repayment and EMI instalment use a single split for the total and optional nonnegative interest and fees in INR; the remainder is principal. Only expense lines contribute to Expenditure. Reversal, Reimbursement and EMI conversion require a confirmed match. History includes match and unlink decisions for either event. Dates are ISO business dates. See [statement constraints](DOCUMENT_PARSING.md).
 
 Errors: 401 locked or incorrect password, 403 host/origin/CSRF, 409 existing or stale profile, 413 request size, 415 content type, 422 validation, 429 throttling, 503 protected storage unavailable. Errors do not echo profile input or secrets.
+
+## Employment (same authenticated /api/v1 boundary)
+| Route | Contract |
+|---|---|
+| GET /employment/{year} | UTC generation timestamp, jobs, monthly gaps, active records, checks, totals, withdrawals, allowed fields and identity labels. Comparisons carry both source lists and a signed left-minus-right difference in paise, or null for missing operands. |
+| POST /employers | name, starts, optional ends, tan and employee_id. Pass employer and current revision id to edit. Returns employer and id. |
+| POST /pay/read | Vault version, optional password and force_ocr. Returns suggested kind, day, identity, decimal **rupee** input strings, warnings and source lines. Does not confirm or post. |
+| POST /pay | employer, employer_revision, period, day, kind, values (decimal rupee strings), reviewed=true. Optional identity, prior employer IDs, source (read request), note and replaces. Manual records require a note. Returns id. |
+| GET /pay/{id} | Pinned job, confirmed values in paise, original extraction, identity, file reference and revision history pointers, even after withdrawal. |
+| POST /pay/{id}/withdraw | confirm=true and reason. Cannot withdraw an actively matched slip. |
+| GET /pay/{id}/credits | Eligible bank credits across years, event and journal IDs, exact flag, day distance, employer name hint and bank-minus-net difference. |
+| POST /pay-links | slip, event, version (journal ID), confirm=true. A current exact credit can be used only once. |
+| POST /pay-links/{id}/unlink | confirm=true and reason. Restores pre-link treatment and allocations. |
+
+Ledger rows include slip, pay_period and reporting_day. Transaction history includes pay_links and unlink reasons. See [the schema](backend/app/finance/pay_schema.py) for input limits and field names. Originals use the existing vault download endpoint.

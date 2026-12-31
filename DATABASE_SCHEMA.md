@@ -56,3 +56,10 @@ The initial chart uses account subledgers, equity, income, expenses, investments
 - `review_flags`: latest flag per journal revision, independent of category. Unclassified entries remain in review even without a flag.
 - `matches`: debit and credit event IDs plus both pre-match journal IDs. `unlinks` retains one reason and UTC timestamp per undone decision. `active_matches` excludes unlinked decisions. The serialised transaction validates both versions, directions, account types, allocation limits and prior use before posting.
 - Loan and EMI principal use liability accounts. Interest and fee lines use the expense ledger. Confirmed reversals offset through clearing. A linked original expense may support multiple partial credits, but a credit cannot be reused.
+
+## Implemented revision 0005
+[Employment migration](backend/migrations/versions/0005_employment.py) follows 0004 with the existing encrypted upgrade snapshot; no released migration changed.
+
+- `employers` supplies durable job IDs. `current_employers` selects the latest immutable `employer_revisions` row per job.
+- `pay_records` pins the employer revision, business date, period, kind, optional vault version and replaced record. JSON holds printed identity, prior employers, source note and original extraction. `pay_components` holds signed integer paise by record and field, distinguishing monthly and YTD keys. `pay_withdrawals` removes records from `active_pay` without erasing history.
+- `pay_links` retains slip, event and both journal revisions. `pay_unlinks` appends reasons. `active_pay_links` exposes the current link and salary reporting date. Application writes are serialised, including overlap, stale revision, original availability and exact payment checks. Update/delete triggers protect historical records. Encrypted recovery includes all seven new tables.
