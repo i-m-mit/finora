@@ -29,6 +29,7 @@ from app.session import Session
 from app.storage import HOME, Workspace, system_store
 
 HOST = "127.0.0.1"
+LOCAL_NAME = "finora.localhost"
 PORT = 3100
 COOKIE = "finora_session"
 STATIC = Path(__file__).resolve().parents[2] / "frontend/out"
@@ -42,7 +43,7 @@ def present(p: Profile) -> Result:
 def create_app(workspace: Workspace, port: int = PORT) -> FastAPI:
     session = Session()
     csp = content_policy(STATIC)
-    origin = f"http://{HOST}:{port}"
+    allowed_hosts = {f"{name}:{port}" for name in (HOST, LOCAL_NAME)}
 
     async def reap() -> None:
         while True:
@@ -94,14 +95,17 @@ def create_app(workspace: Workspace, port: int = PORT) -> FastAPI:
     async def guard(
         req: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        hosts = req.headers.getlist("host")
+        origins = req.headers.getlist("origin")
         if (
-            req.headers.get("host") != f"{HOST}:{port}"
-            or req.headers.get("origin", origin) != origin
+            len(hosts) != 1
+            or hosts[0] not in allowed_hosts
+            or (origins and origins != [f"http://{hosts[0]}"])
             or req.headers.get("sec-fetch-site") == "cross-site"
         ):
             return JSONResponse({"detail": "Invalid origin."}, 403)
         if req.method not in ("GET", "HEAD"):
-            if req.headers.get("origin") != origin or not secrets.compare_digest(
+            if not origins or not secrets.compare_digest(
                 req.headers.get("x-finora-csrf", "").encode(), session.csrf.encode()
             ):
                 return JSONResponse({"detail": "Refresh Finora and try again."}, 403)
@@ -282,7 +286,7 @@ def running_finora(port: int) -> bool:
 def serve(workspace: Workspace, port: int = PORT) -> None:
     # Reserve the socket before Uvicorn's lifespan takes the exclusive profile lock.
     # A second launch must never open or unlock the active database.
-    url = f"http://{HOST}:{port}/"
+    url = f"http://{LOCAL_NAME}:{port}/ (http://{HOST}:{port}/)"
     try:
         listener = socket.create_server((HOST, port))
     except OSError as exc:

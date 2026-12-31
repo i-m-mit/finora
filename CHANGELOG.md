@@ -11,3 +11,4 @@
 - Added overlap review, explicit subsets, daily coverage by month, multi-source evidence, batch undo and reprocessing. Existing originals remain accessible after upgrade. No institution-specific layout is certified.
 - Added encrypted revision 0004, editable import rules, scored suggestions, a review queue, recurring approvals, flags and atomic bulk classification.
 - Added confirmed, reversible reconciliation across years for transfers, card payments, returns, reversals and EMI conversions. Split loan and EMI charges from principal and reconciled expense drill-downs with source lines.
+- Added finora.localhost:3100 and a per-user macOS service with isolated builds, manual updates, startup checks and recovery on failed startup. The numeric address remains supported.

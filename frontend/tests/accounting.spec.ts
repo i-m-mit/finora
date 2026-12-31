@@ -9,7 +9,7 @@ test("review rule, classify recurring entries, match, inspect, unlink and split 
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (r) => {
     if (
-      !r.url().startsWith("http://127.0.0.1:3105/") &&
+      !r.url().startsWith("http://finora.localhost:3105/") &&
       !r.url().startsWith("data:")
     )
       errors.push("Non-local request");
@@ -30,7 +30,7 @@ test("review rule, classify recurring entries, match, inspect, unlink and split 
       )
       .toBe(true);
   };
-  await page.goto("http://127.0.0.1:3105/");
+  await page.goto("http://finora.localhost:3105/");
   await input("Full name").fill("Synthetic Reviewer");
   await page.getByLabel("Default financial year").selectOption("FY_2025_26");
   await btn("Continue").click();

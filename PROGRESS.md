@@ -1,5 +1,10 @@
 # Progress · 31 December 2026
-**Phase 4 — accounting MVP implemented and verified.** Running locally at [127.0.0.1:3100](http://127.0.0.1:3100/). See [using Review](README.md#review-and-reconciliation), the [roadmap](IMPLEMENTATION_PLAN.md) and [test guide](TESTING.md).
+**Phase 4 — accounting MVP implemented and verified.** Running locally at [finora.localhost:3100](http://finora.localhost:3100/). See [using Review](README.md#review-and-reconciliation), the [roadmap](IMPLEMENTATION_PLAN.md) and [test guide](TESTING.md).
+
+## Local access and background updates · 31 December 2026
+- Installed and started the per-user macOS login agent. The local resolver already maps finora.localhost to loopback. No hosts-file change, public DNS or network exposure. Both the named and numeric address work, with exact same-origin checks. See [commands](README.md#background-service-and-updates).
+- Verified stop, restart, real checkout update, status, repeat foreground launch, plist validation and the managed PID listening only on 127.0.0.1:3100. Reloaded the named URL after updating: health and session bootstrap 200, protected rules 401 while locked. No live profile created or unlocked.
+- Lint, strict types and production builds passed. 49 backend tests passed with disposable Keychain coverage (48 plus one skipped in normal mode), 2 Vitest and 5 Chromium workflows passed. Accounting ran via the named host; tests cover invalid hosts, mixed origins, rollback and mobile layouts. Login registration was verified without logging out or rebooting. Updates are manual, not scheduled. Phase 5 remains next.
 
 ## Phase 4 delivery
 - Encrypted migration 0004 adds rule revisions, flags and reversible matches. New imports show proposed and automatic decisions before confirmation. Ambiguous rules, payment cues and unknown credits stay in review unless explicitly resolved. Editable merchant, reference, keyword and exact rules, prior corrections, recurring approvals, filterable queue and bulk classification work locally.

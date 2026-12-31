@@ -1,6 +1,6 @@
 # API v1
 
-Single loopback origin. Authenticated JSON under /api/v1. No financial values in URLs or logs. See [security](SECURITY.md).
+Loopback only. Use http://finora.localhost:3100 or http://127.0.0.1:3100 consistently; the request Origin must match its Host. Authenticated JSON under /api/v1. No financial values in URLs or logs. See [security](SECURITY.md).
 
 ## Implemented routes
 GET /health returns a non-sensitive status. All routes below are relative to /api/v1. GET /session returns configured, unlocked and csrf. Supply that token as X-Finora-CSRF and the exact Origin on JSON writes. An HttpOnly session cookie is required except for session bootstrap, setup, empty-installation restore and unlock. Refresh after a server restart.

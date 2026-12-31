@@ -49,3 +49,10 @@ test-reconciliation:
 	cd backend && $(PY) -m pytest -q tests/test_reconciliation.py
 test-financial-invariants:
 	cd backend && $(PY) -m pytest -q tests/test_invariants.py tests/test_finance.py tests/test_documents.py
+
+.PHONY: background update status stop restart uninstall open
+background update status stop restart uninstall:
+	cd backend && $(PY) -m app.service $@
+
+open:
+	/usr/bin/open http://finora.localhost:3100/

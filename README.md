@@ -10,17 +10,33 @@ Use Node 24 (directly or through NVM), uv, make, macOS with /usr/bin/sandbox-exe
 
     make setup
     make doctor
-    make start
+    make background
 
-Open [Finora on this Mac](http://127.0.0.1:3100/). Use the numeric address, not localhost. Stop with Ctrl+C in the server terminal. After initial setup, only **make start** is needed. Run **make build** after frontend changes, then restart. Setup requires internet to fetch packages. The running application does not. Native SQLCipher is bundled in the project's macOS Python wheel; no separate database server is required.
+Open [Finora on this Mac](http://finora.localhost:3100/) or run `make open`. Bookmark the link. The reserved name resolves locally without a DNS provider, admin access or changes to the system hosts file. If your browser cannot resolve it, use [the numeric address](http://127.0.0.1:3100/). Stick with one address: cookies are host-specific. Both use the same local workspace.
 
-Running `make start` again prints the existing URL and exits successfully without restarting Finora. To restart after changes, stop the original process in its terminal (or terminate the **Start Finora** VS Code task) first. If the port is busy but Finora cannot be verified, check the original terminal and identify the listener with `lsof -nP -iTCP:3100 -sTCP:LISTEN`.
+### Background service and updates
+
+Run the following from the project root as your signed-in Mac user, without sudo. The background service runs independently of VS Code and Terminal. It starts at login, not before login, and does not unlock your profile. If macOS disables the agent, check System Settings → General → Login Items & Extensions.
+
+| Command | Effect |
+|---|---|
+| `make background` | Build and install the current local version as a per-user LaunchAgent and start it. Stop any foreground server first. |
+| `make open` | Open the local URL in the default browser. |
+| `make status` | Check the managed process, listening socket and HTTP readiness. |
+| `make update` | Build a new release from the checkout and replace the installed one after staging. |
+| `make stop` | Stop the service until the next login or restart. |
+| `make restart` | Start or restart the installed release without rebuilding. |
+| `make uninstall` | Remove the managed login job and installed code, not your profile, Keychain item or backups. |
+
+**Updating:** first bring the changes you trust into your local checkout. Finish any active imports, save your work and run `make update`. Reload your browser and unlock again. This includes local edits; it does not pull from Git or schedule unattended updates. Installation and updates may need internet for locked dependencies; normal use does not. A failed build leaves the old release running. A failed startup attempts to restore the previous job. Keep independent encrypted backups before upgrades.
+
+**Foreground development:** run `make stop` if the agent is active, then `make build` and `make start`. Stop with Ctrl+C before rebuilding or switching back to `make restart`. A repeated `make start` reports an existing Finora instance without replacing it. A different listener on the port is not terminated. Check it with `lsof -nP -iTCP:3100 -sTCP:LISTEN`. Only `make update` or `make background` deploys changes to the managed copy.
 
 The first launch asks for an individual profile, optional income sources and a password of at least 12 characters. Security setup creates the first encrypted database and applies migrations. No default password exists. PAN and date of birth can be left blank. The header switches years and saves your last choice. Residency and income sources belong to the selected year; name, date of birth, PAN, appearance and lock interval apply across years. Use Settings to change them. Leaving a saved PAN input empty preserves the current value.
 
 ## Using the ledger
 
-For an upgrade, stop the old server before running `make setup` and `make start`. The first successful unlock takes an encrypted pre-upgrade snapshot and applies the ledger migration. No sample profile or financial records are installed. See [testing](TESTING.md) for isolated tests.
+For a background upgrade, use `make update`. The first successful unlock takes an encrypted pre-upgrade snapshot and applies the ledger migration. No sample profile or financial records are installed. See [testing](TESTING.md) for isolated tests.
 
 1. Add a **Bank account** or **Credit card**. Use the last four digits and the opening position immediately before the first transaction. Enter card debt as positive. Check the opening date and amount before saving: both are fixed. Manage edits metadata or archives the account without removing history.
 2. Under **Transactions**, add a positive amount, direction and accounting treatment. Split amounts must add up exactly. Select or type categories. Open a row to inspect its source and balanced postings, correct it, or reverse it with a reason. Use **Status → Reversed** to find removed entries.
@@ -48,7 +64,7 @@ Use **Import centre → Document vault** to upload, search, filter, preview, dow
 
 Keep an independent encrypted backup and its passphrase in separate safe places. While unlocked, open **Settings → Encrypted backup**, re-enter the local password and choose a strong backup passphrase. Save the downloaded archive outside the project and synced folders. On an empty installation choose **Restore a Finora backup** on the first setup screen, select the archive, enter its passphrase and set a new local password. Unlock and check the restored records. This includes the original imported files, not just the visible transactions.
 
-For offline operation or larger workspaces (database over 63 MB or archive over 64 MB), stop the server first. Use an absolute path outside the repository to a new file in an existing directory, for example:
+For offline operation or larger workspaces (database over 63 MB or archive over 64 MB), stop the server first (`make stop` for the agent, then `make restart` after recovery). Use an absolute path outside the repository to a new file in an existing directory, for example:
 
     make backup FILE="$HOME/Finora-backup.finora"
 
