@@ -10,20 +10,25 @@ from sqlalchemy import Connection
 
 from app import database as db
 from app.domain import Input, Period, Unlock
-from app.finance import imports, ledger, queries, vault
+from app.finance import classification, imports, ledger, queries, reconciliation, vault
 from app.finance.extraction import extract
 from app.finance.ledger import Row
 from app.finance.schemas import (
     Account,
+    Candidates,
+    Classification,
     DashboardFilters,
     DocumentChange,
     Filters,
+    Flag,
     Identifier,
     Import,
     Manual,
+    Match,
     PreviewFile,
     Problem,
     Reversal,
+    Rule,
     Undo,
     Upload,
 )
@@ -95,6 +100,51 @@ def routes(
     def summary(req: Request, body: DashboardFilters) -> Row:
         with transaction(req) as con:
             return queries.dashboard(con, Filters(**body.model_dump()))
+
+    @api.get("/rules")
+    def list_rules(req: Request) -> list[Row]:
+        with transaction(req) as con:
+            return classification.rules(con)
+
+    @api.post("/rules")
+    def save_rule(req: Request, body: Rule) -> Row:
+        with transaction(req) as con:
+            return classification.save_rule(con, body)
+
+    @api.post("/review")
+    def review(req: Request, body: Filters) -> Row:
+        with transaction(req) as con:
+            result = queries.transactions(con, body)
+            classification.annotate(con, result["rows"])
+            return result
+
+    @api.post("/review/flag")
+    def flag(req: Request, body: Flag) -> Row:
+        with transaction(req) as con:
+            classification.flag(con, body)
+            return {"flagged": body.flagged}
+
+    @api.post("/review/classify")
+    def classify(req: Request, body: Classification) -> Row:
+        with transaction(req) as con:
+            classification.classify(con, body)
+            return {"classified": len(body.items)}
+
+    @api.post("/matches/candidates")
+    def candidates(req: Request, body: Candidates) -> Row:
+        with transaction(req) as con:
+            return reconciliation.candidates(con, body)
+
+    @api.post("/matches")
+    def match(req: Request, body: Match) -> Row:
+        with transaction(req) as con:
+            return reconciliation.confirm(con, body)
+
+    @api.post("/matches/{number}/unlink")
+    def unlink(req: Request, number: Identifier, body: Undo) -> Row:
+        with transaction(req) as con:
+            reconciliation.unlink(con, number, body)
+            return {"unlinked": number}
 
     @api.post("/imports")
     def statement(req: Request, body: Import) -> Row:

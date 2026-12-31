@@ -279,19 +279,37 @@ export function EntryForm({
   const [error, fail] = useState(""),
     [busy, wait] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
+  const repayment = (t: string) =>
+    t === "Loan repayment" || t === "EMI instalment";
+  const wasPayment = r && repayment(r.treatment);
+  const charge = (name: string) =>
+    rupees(
+      r?.splits.find((s) => s.ledger === "Expense" && s.category === name)
+        ?.amount ?? "0",
+    );
   const [splits, divide] = useState(
-    r?.splits.map((s) => ({
-      category: s.category,
-      amount: rupees(s.amount),
-    })) ?? [{ category: "", amount: "" }],
+    wasPayment
+      ? [
+          {
+            category:
+              r.splits.find((s) => s.ledger.startsWith("Liability:"))
+                ?.category ?? "",
+            amount: "",
+          },
+        ]
+      : (r?.splits.map((s) => ({
+          category: s.category,
+          amount: rupees(s.amount),
+        })) ?? [{ category: "", amount: "" }]),
   );
   const [treatment, setTreatment] = useState(r?.treatment ?? "Expense");
   const [out, direction] = useState(r ? BigInt(r.amount) < 0n : true);
   const card = accounts.find((a) => a.id === account)?.kind === "Card";
   function classify(v: string) {
     setTreatment(v);
-    if (["Expense", "Investment"].includes(v)) direction(true);
-    if (["Income", "Refund", "Redemption"].includes(v)) direction(false);
+    if (repayment(v) || ["Expense", "Investment"].includes(v)) direction(true);
+    if (["Income", "Refund", "Redemption", "Loan received"].includes(v))
+      direction(false);
     if (v === "Card payment") direction(!card);
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -399,10 +417,40 @@ export function EntryForm({
           <option key={c} value={c} />
         ))}
       </datalist>
+      {repayment(treatment) && (
+        <>
+          <p className="hint">
+            Enter the total payment above. Only interest and fees count as
+            spending. The remainder reduces principal.
+          </p>
+          <div className="pair">
+            <Field
+              label="Interest (₹)"
+              name="interest"
+              required
+              inputMode="decimal"
+              defaultValue={wasPayment ? charge("Interest expenses") : "0"}
+            />
+            <Field
+              label="Fees (₹)"
+              name="fees"
+              required
+              inputMode="decimal"
+              defaultValue={wasPayment ? charge("Bank charges") : "0"}
+            />
+          </div>
+        </>
+      )}
       {splits.map((s, i) => (
         <div className="split" key={i}>
           <Field
-            label={splits.length > 1 ? "Category " + (i + 1) : "Category"}
+            label={
+              splits.length > 1
+                ? "Category " + (i + 1)
+                : repayment(treatment)
+                  ? "Principal category"
+                  : "Category"
+            }
             list="categories"
             placeholder="Choose or type a category"
             required={splits.length > 1}
@@ -445,7 +493,7 @@ export function EntryForm({
       <button
         type="button"
         className="back"
-        disabled={splits.length >= 40}
+        disabled={splits.length >= 40 || repayment(treatment)}
         onClick={() => divide([...splits, { category: "", amount: "" }])}
       >
         <Plus />
@@ -482,7 +530,20 @@ export function Evidence({
   edit,
   saved,
 }: {
-  entry: Entry;
+  entry: Pick<
+    Entry,
+    | "name"
+    | "description"
+    | "day"
+    | "amount"
+    | "reference"
+    | "notes"
+    | "event"
+    | "id"
+    | "treatment"
+    | "matched"
+    | "batch"
+  >;
   editable: boolean;
   edit: () => void;
   saved: () => void;
@@ -553,6 +614,19 @@ export function Evidence({
             <pre>{JSON.stringify(s.evidence, null, 2)}</pre>
           </details>
         ))}
+      {data.matches.map((m) => (
+        <section key={m.id} className="revision">
+          <b>
+            {m.kind} · Transaction #{m.counterpart}
+          </b>
+          <p>Matched {m.created} UTC</p>
+          {m.unlinked && (
+            <p>
+              Unlinked {m.unlinked} UTC · {m.reason}
+            </p>
+          )}
+        </section>
+      ))}
       <h3>Posting history · latest first</h3>
       {data.entries.map((j) => (
         <section key={j.id} className="revision">
@@ -576,7 +650,13 @@ export function Evidence({
           </small>
         </section>
       ))}
-      {editable && r.treatment !== "Opening" && (
+      {!!r.matched && (
+        <p className="hint">
+          Linked transaction · use Review → Matched to inspect or unlink before
+          editing.
+        </p>
+      )}
+      {editable && !r.matched && r.treatment !== "Opening" && (
         <div className="spread">
           <button className="back danger" onClick={() => toggle(!undo)}>
             Reverse transaction

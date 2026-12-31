@@ -1,5 +1,23 @@
 # Progress · 31 December 2026
-**Phase 3 — documents implemented and verified for generic layouts.** Running locally at [127.0.0.1:3100](http://127.0.0.1:3100/). See the [README](README.md) and [supported formats](DOCUMENT_PARSING.md). Phase 4 has not started.
+**Phase 4 — accounting MVP implemented and verified.** Running locally at [127.0.0.1:3100](http://127.0.0.1:3100/). See [using Review](README.md#review-and-reconciliation), the [roadmap](IMPLEMENTATION_PLAN.md) and [test guide](TESTING.md).
+
+## Phase 4 delivery
+- Encrypted migration 0004 adds rule revisions, flags and reversible matches. New imports show proposed and automatic decisions before confirmation. Ambiguous rules, payment cues and unknown credits stay in review unless explicitly resolved. Editable merchant, reference, keyword and exact rules, prior corrections, recurring approvals, filterable queue and bulk classification work locally.
+- Confirm or unlink transfers, card payments, refunds, reimbursements, reversals and EMI conversions. Inspect both sources and decision history. Unlink restores original splits and treatment with compensating postings. Inconsistent edits and withdrawals of the last linked source are rejected.
+- Separate loan/EMI principal from interest and fees. Expenditure, allocations and dashboard drill-down now read expense lines, not whole mixed payments. Investment purchases and redemptions remain asset movements. No tax facts are inferred.
+
+## Phase 4 verification · 31 December 2026
+- Doctor, Ruff, ESLint, strict mypy, TypeScript and production build passed. Editor diagnostics were unavailable. No new dependencies. Applied 0004 in disposable encrypted profiles, verified the 0003 upgrade snapshot, restart and portable backup restore including a live match and a custom rule.
+- Native Keychain suite: **43 passed**. Normal suite: 42 passed, one opt-in Keychain test skipped. Vitest: **2 passed**. Reconciliation: 6 passed; financial invariants: 26 passed. All seven Phase 2/3 targets passed again. Focused suites are subsets, not additional unique tests.
+- Confirmed a ₹1,00,000 own transfer across years adds no income or spending, a ₹50,000 card purchase plus repayment costs ₹50,000 once, and a ₹5,000 expense less a ₹2,000 refund contributes ₹3,000. Checked repeated credits, stale decisions, overlap, legitimate repeats, charge limits, mixed allocations and import rollback.
+- **5 Chromium workflows passed** against both staged and final production exports. Fixed category submission and narrow review controls, then checked empty, mixed-selection and invalid-charge errors, rule edits, source drill, matching, unlink history, privacy and lock. Inspected 320, 375 and 1280 px review layouts. Restarted the local app and verified repeat startup, setup at 1152 px without overflow, health 200 and locked rules 401. Synthetic data only; no live profile created or unlocked.
+
+## Current limits and next work
+Scores are deterministic hints, not probabilities. Confirm each link; transfer and payment legs must be equal and opposite. Multiple payments may settle a bill. Returns apply in remaining split order. EMI conversion expects a full card credit; instalments and charges are entered from evidence, not automatically scheduled. No market valuation, gain calculation or tax assessment. Generic document layouts and English OCR only; institution-specific fixtures, second-Mac recovery, other browser engines and independent security review remain outstanding. The Starlette test-client deprecation warning remains.
+
+**Next: Phase 5 — employment.** Add multiple employers, payroll components, monthly and year-to-date figures, certificate and net-pay reconciliation, prior-employer matching and discrepancy views. Not started.
+
+## Phase 3 record
 
 ## Phase 3 delivery
 - Revision 0003 adds versioned encrypted originals, rename and recoverable deletion history, extraction revisions, row evidence and reversible imports. The migration indexes legacy batches without copying their original bytes. Default backup and restore include the vault.
@@ -13,10 +31,8 @@
 - Verified old encrypted batch upgrade and restore, malformed files, wrong passwords, real scanned-PDF OCR, review gating, duplicate files, stale previews, one-to-one matches, legitimate identical purchases, partial imports, coverage gaps, preserving manual/shared activity and reprocessing. Fixture data only.
 - Four Chromium workflows passed on the production build, including narrow layouts, error and lock states, PDF preview and download, coverage, version replacement, removal/restoration and unchanged ledger totals after overlapping evidence. Fixed duplicate source labels, improved mobile tab contrast and added zoom after preview inspection. The local server was restarted and repeat startup returned successfully. Shared browser: 860 px, no overflow, health 200, unauthenticated vault 401. No personal profile was created or unlocked.
 
-## Current limitations and next work
+### Limits at the Phase 3 handoff
 English OCR and generic layouts only. Institution-specific bank and card layouts await representative sanitised fixtures. Check OCR and ambiguous matches manually; changed transaction dates or amounts can escape overlap detection. Missing or partial statement intervals do not prove coverage. Deletion retains audit evidence. Physical second-Mac recovery, Safari/Firefox and an independent security audit remain unverified. Starlette still warns about its test client.
-
-**Next: Phase 4 — accounting MVP.** Build editable rules, classification review and reconciliation for transfers, cards, refunds, EMI, loans and investments. Do not infer tax facts from statement labels.
 
 ## Phase 2 record
 

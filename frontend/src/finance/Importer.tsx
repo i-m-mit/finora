@@ -3,7 +3,13 @@ import { FileSpreadsheet, ArrowRight, CheckCircle2 } from "lucide-react";
 import { Select } from "../components/Fields";
 import { message, request } from "../lib/api";
 import { AccountSelect, Field } from "./Forms";
-import { dateLabel, display, readFile, type Account } from "./model";
+import {
+  dateLabel,
+  display,
+  readFile,
+  type Account,
+  type Suggestion,
+} from "./model";
 
 const columns = {
   day: "Transaction date",
@@ -33,6 +39,7 @@ type Headers = {
   saved: Mapping | null;
 };
 type Row = {
+  suggestion?: Suggestion | null;
   row: number;
   activity?: string;
   decision?: number | "new" | "exclude" | null;
@@ -244,8 +251,8 @@ export function Importer({
         <p>
           Batch #{receipt.batch} ·{" "}
           {receipt.periods.map((p) => p.replaceAll("_", " ")).join(", ")}.
-          Entries are unclassified until you review them. Select the matching
-          year to see them.
+          Review applied rules and unresolved entries. Select the matching year
+          to see them.
         </p>
         <div className="spread">
           <button
@@ -482,8 +489,8 @@ export function Importer({
           </p>
           <p>
             {preview.linked} linked to existing transactions, not posted again.
-            New entries start unclassified. Excluded rows remain as evidence but
-            do not affect totals.
+            Only automatic rules classify new entries. Excluded rows remain as
+            evidence but do not affect totals.
           </p>
           {!!preview.overlaps.length && (
             <p>
@@ -516,6 +523,13 @@ export function Importer({
                   </span>
                   <b>{r.amount && display(r.amount)}</b>
                 </button>
+                {r.suggestion && (
+                  <p>
+                    {r.suggestion.automatic ? "Will apply" : "Review"} ·{" "}
+                    {r.suggestion.category} {r.suggestion.treatment} ·{" "}
+                    {r.suggestion.confidence}% · {r.suggestion.reason}
+                  </p>
+                )}
                 {r.activity && (
                   <p>
                     Card activity suggestion: {r.activity} · Verify before

@@ -23,6 +23,12 @@ CONTRA = {
     "Income": "Income",
     "Expense": "Expense",
     "Refund": "Expense",
+    "Reimbursement": "Expense",
+    "Reversal": "Clearing:Reversals",
+    "Loan received": "Liability:Loan",
+    "Loan repayment": "Liability:Loan",
+    "EMI conversion": "Liability:EMI",
+    "EMI instalment": "Liability:EMI",
     "Investment": "Asset:Investments",
     "Redemption": "Asset:Investments",
     "Card payment": "Clearing:Card",
@@ -170,6 +176,10 @@ def reverse(con: Connection, event: int, body: Reversal) -> Row:
     )
     if not old or old["id"] != body.version or old["treatment"] == "Opening":
         raise Problem("Entry cannot be changed. Refresh the ledger.")
+    if con.exec_driver_sql(
+        "SELECT 1 FROM active_matches WHERE debit=? OR credit=?", (event, event)
+    ).first():
+        raise Problem("Unlink the match in Review before changing this transaction.")
     account(con, old["account"])
     lines = [
         (r.ledger, r.category, -r.amount)
@@ -206,6 +216,10 @@ def record(
         raise Problem("A transaction cannot predate its account opening balance.")
     if body.treatment == "Card payment" and (acct["kind"] == "Card") != (signed > 0):
         raise Problem("A card payment leaves the bank or reduces the card balance.")
+    if body.treatment in ("Reversal", "Reimbursement", "EMI conversion"):
+        raise Problem("Confirm this treatment against its original in Review.")
+    if body.treatment in ("Loan received", "Loan repayment") and acct["kind"] != "Bank":
+        raise Problem("Record loans through a bank account.")
     request_id = str(body.request_id) if isinstance(body, Manual) else None
     original = json.dumps(evidence or body.model_dump(mode="json"), ensure_ascii=False)
     if event is None:
@@ -214,7 +228,11 @@ def record(
                 "SELECT id,evidence FROM events WHERE request_id=?", (request_id,)
             ).first()
             if previous:
-                if previous.evidence != original:
+                prior = json.loads(previous.evidence)
+                # 0002/0003 manual requests had no separate financing charges.
+                prior.setdefault("interest", "0")
+                prior.setdefault("fees", "0")
+                if prior != json.loads(original):
                     raise Problem("This request was already used.")
                 return int(previous.id)
         event = int(
@@ -242,6 +260,15 @@ def record(
         )
         for s in body.splits
     )
+    if body.treatment in ("Loan repayment", "EMI instalment"):
+        interest, fees = amount(body.interest), amount(body.fees)
+        ledger, category, total = lines.pop()
+        if total > interest + fees:
+            lines.append((ledger, category, total - interest - fees))
+        if interest:
+            lines.append(("Expense", "Interest expenses", interest))
+        if fees:
+            lines.append(("Expense", "Bank charges", fees))
     post(
         con,
         event,
@@ -283,6 +310,16 @@ def history(con: Connection, event: int) -> Row:
         "mapping": mapping,
         "evidence": json.loads(source["evidence"]),
         "entries": entries,
+        "matches": [
+            dict(m)
+            for m in con.exec_driver_sql(
+                """SELECT m.id,m.kind,m.created,
+            CASE WHEN m.debit=? THEN m.credit ELSE m.debit END AS counterpart,
+            u.created AS unlinked,u.reason FROM matches m LEFT JOIN unlinks u ON u.id=m.id
+            WHERE m.debit=? OR m.credit=? ORDER BY m.id DESC""",
+                (event, event, event),
+            ).mappings()
+        ],
         "sources": [
             {**r, "evidence": json.loads(r["evidence"])}
             for r in con.exec_driver_sql(

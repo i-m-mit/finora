@@ -9,10 +9,10 @@ from app.finance.schemas import CATEGORIES, Filters, Problem
 
 METRICS = {
     "Income": "treatment='Income'",
-    "Expenditure": "treatment IN ('Expense','Refund')",
+    "Expenditure": "EXISTS(SELECT 1 FROM lines x WHERE x.entry=j.id AND x.ledger='Expense')",
     "Cash flow": "kind='Bank' AND treatment NOT IN ('Opening','Transfer')",
     "Investments": "treatment='Investment'",
-    "Review": "treatment='Unclassified'",
+    "Review": "(j.treatment='Unclassified' OR (SELECT flagged FROM review_flags WHERE entry=j.id ORDER BY id DESC LIMIT 1)=1)",
     "Bank balances": "kind='Bank'",
     "Card outstanding": "kind='Card'",
 }
@@ -66,6 +66,10 @@ def projection(con: Connection, f: Filters) -> tuple[str, Row]:
     params: Row = {"start": start, "end": end, "period": f.period}
     if not balance:
         where.extend(["j.period=:period", "j.day>=:start", "j.treatment<>'Opening'"])
+    if f.matched_only:
+        where.append(
+            "EXISTS(SELECT 1 FROM active_matches m WHERE m.debit=j.event OR m.credit=j.event)"
+        )
     if f.account:
         where.append("j.account=:account")
         params["account"] = f.account
@@ -84,11 +88,16 @@ def projection(con: Connection, f: Filters) -> tuple[str, Row]:
         params["category"] = f.category
         value = "(SELECT -sum(l.amount) FROM lines l WHERE l.entry=j.id AND l.category=:category)"
         where.append(value + " IS NOT NULL")
+    if f.metric == "Expenditure":
+        category = " AND l.category=:category" if f.category else ""
+        value = f"(SELECT -sum(l.amount) FROM lines l WHERE l.entry=j.id AND l.ledger='Expense'{category})"
+        where.append(value + " IS NOT NULL")
     if f.metric:
         where.append(METRICS[f.metric])
     source = REVERSED if f.reversed_only else "current_entries"
     return (
-        f"""SELECT j.*,a.name,a.kind,{value} AS contribution FROM {source} j
+        f"""SELECT j.*,a.name,a.kind,a.archived,({METRICS["Review"]}) AS pending,
+        (SELECT m.id FROM active_matches m WHERE m.debit=j.event OR m.credit=j.event LIMIT 1) AS matched,{value} AS contribution FROM {source} j
         JOIN accounts a ON a.id=j.account WHERE {" AND ".join(where)}""",
         params,
     )
@@ -115,7 +124,7 @@ def transactions(con: Connection, f: Filters) -> Row:
         {**params, "size": f.size, "offset": (f.page - 1) * f.size},
     ).mappings():
         splits = [
-            {"category": s.category, "amount": str(abs(s.amount))}
+            {"category": s.category, "amount": str(abs(s.amount)), "ledger": s.ledger}
             for s in con.exec_driver_sql(
                 "SELECT * FROM lines WHERE entry=? AND category IS NOT NULL ORDER BY id",
                 (r["id"],),
@@ -158,13 +167,14 @@ def dashboard(con: Connection, f: Filters) -> Row:
         if not f.account or f.account == a["id"]:
             totals[BALANCES[int(a["kind"] == "Card")]] += balance
     sql, params = projection(con, f)
-    for key, predicate in METRICS.items():
+    for key in METRICS:
         if key in BALANCES:
             continue
         sign = -1 if key in NEGATED else 1
-        for row in con.execute(
-            text(f"SELECT * FROM ({sql}) WHERE {predicate}"), params
-        ):
+        metric_sql, metric_params = projection(
+            con, f.model_copy(update={"metric": key})
+        )
+        for row in con.execute(text(metric_sql), metric_params):
             val = int(row.contribution) * sign
             totals[key] += 1 if key == "Review" else val
             if key in ("Income", "Expenditure", "Cash flow"):
@@ -177,7 +187,7 @@ def dashboard(con: Connection, f: Filters) -> Row:
     )
     for part in con.execute(
         text(f"""SELECT l.category,l.amount FROM ({sql}) t JOIN lines l ON l.entry=t.id
-      WHERE t.treatment IN ('Expense','Refund') AND l.category IS NOT NULL AND (:filter='' OR l.category=:filter)"""),
+      WHERE l.ledger='Expense' AND l.category IS NOT NULL AND (:filter='' OR l.category=:filter)"""),
         {**params, "filter": f.category},
     ):
         spending[part.category] = spending.get(part.category, 0) + part.amount

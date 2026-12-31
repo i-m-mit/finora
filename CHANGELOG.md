@@ -9,3 +9,5 @@
 - Added source-linked dashboard totals and encrypted download and first-run restore. Retained offline recovery and made pre-migration snapshots safe to retry.
 - Added document migration 0003, an encrypted versioned vault, isolated PDF/image/table readers, password support, local English OCR and generic bank/card statement layouts.
 - Added overlap review, explicit subsets, daily coverage by month, multi-source evidence, batch undo and reprocessing. Existing originals remain accessible after upgrade. No institution-specific layout is certified.
+- Added encrypted revision 0004, editable import rules, scored suggestions, a review queue, recurring approvals, flags and atomic bulk classification.
+- Added confirmed, reversible reconciliation across years for transfers, card payments, returns, reversals and EMI conversions. Split loan and EMI charges from principal and reconciled expense drill-downs with source lines.

@@ -32,7 +32,7 @@ These are acceptance scenarios, not claims that later phases pass.
 - make test-keychain: run all backend tests including a temporary macOS Keychain item, removed in a finally block.
 - make build: Next.js static production export.
 - scripts/node.sh npx playwright install chromium: browser install on a fresh machine.
-- make e2e: after building, start temporary loopback processes on ports 3101–3104. Playwright checks empty onboarding, validation, responsive layouts, editing, password rotation, lock, unlock, auto-lock and connection errors. No production profile or Keychain is used by the browser tests.
+- make e2e: after building, start temporary loopback processes on ports 3101–3105. Playwright checks empty onboarding, validation, responsive layouts, editing, password rotation, lock, unlock, auto-lock and connection errors. No production profile or Keychain is used by the browser tests.
 
 ## Ledger regression
 - `make test-ledger test-imports test-dashboard test-backup` runs focused subsets of [the finance tests](backend/tests/test_finance.py). Some tests exercise more than one area. Includes a failed migration and retry, immutable encrypted snapshot, reversals, card repayment, transfers, split allocations, monthly and period filters, duplicate and malformed files, generated XLSX, corrections, restart and restore.
@@ -44,4 +44,9 @@ Install local Tesseract including English data (see [setup](README.md)). Use a M
 - `make test-vault`: generated file versions, content validation, locked access, rename, confirmed deletion/restoration, backup round trip and upgrade of a 0002 batch.
 - `make test-parsers`: synthetic encrypted PDF, wrong password, absence of password in stored records, scanned PDF through actual Tesseract, generic bank/card tables, value dates, sign and activity checks, malformed files and account mismatch.
 - `make test-import-integrity`: overlap and missing periods, multi-source undo, reprocessing, stale confirmation, ambiguous identical movements, manual evidence and explicit subsets.
-- `make build` then `make e2e`: [documents scenario](frontend/tests/documents.spec.ts) prints a synthetic statement in Chromium, uploads, previews, zooms, downloads, renames, posts, inspects coverage, overlaps a CSV, follows the linked event, undoes, reprocesses, versions, deletes and restores. Includes 320/375 px and desktop checks. The other three scenarios remain regression gates.
+- `make build` then `make e2e`: [documents scenario](frontend/tests/documents.spec.ts) prints a synthetic statement in Chromium, uploads, previews, zooms, downloads, renames, posts, inspects coverage, overlaps a CSV, follows the linked event, undoes, reprocesses, versions, deletes and restores. Includes 320/375 px and desktop checks. The earlier scenarios remain regression gates.
+
+## Phase 4 accounting
+- `make test-reconciliation`: [review and matching scenarios](backend/tests/test_reconciliation.py) cover merchant and reference rules, conflicts, edits, preview invalidation, learning, recurring approvals, flags, bulk rollback, ambiguous candidates, manual search, stale and reused legs, reasoned unlink, linked import withdrawal and locked access.
+- `make test-financial-invariants`: [accounting invariants](backend/tests/test_invariants.py) plus the ledger and document suites. Verify the first six checklist items, cross-year transfers, partial and multi-purchase card settlement, repeated returns with split capacity, EMI conversion, principal and fees, investment flows, filtered totals, 0003 upgrade, restart and encrypted restore.
+- [Accounting browser workflow](frontend/tests/accounting.spec.ts) uses a disposable profile on port 3105. Checks empty state, rule creation and edits, import preview, recurring approval, evidence drill, matching and unlinking, loan charge errors, net expenditure, flags, mixed-direction bulk rejection, privacy, lock and narrow views. All scenarios run with `make e2e`.

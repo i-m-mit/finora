@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from pydantic import ValidationError
 from sqlalchemy import Connection
 
+from app.finance import classification
 from app.finance.layouts import card_activity
 from app.finance.ledger import Row, account, audit, record
 from app.finance.overlap import reconcile
@@ -325,6 +326,7 @@ def process(
                 (body.account, body.end.isoformat(), body.start.isoformat()),
             )
         ]
+    classification.preview(con, body.account, rows)
     # Hash the preview inputs, including corrections. Revalidate against the live ledger on confirm.
     token = hashlib.sha256(
         (
@@ -409,6 +411,12 @@ def process(
     for entry, n, evidence in prepared:
         choice = by_row[n]["decision"]
         linked = isinstance(choice, int)
+        suggestion = by_row[n].get("suggestion")
+        if suggestion and not linked:
+            evidence["classification"] = suggestion
+            if suggestion["automatic"]:
+                entry.treatment = suggestion["treatment"]
+                entry.splits[0].category = suggestion["category"]
         event = (
             choice
             if linked

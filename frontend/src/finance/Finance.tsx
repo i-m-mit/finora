@@ -12,10 +12,12 @@ import {
   Field,
   Modal,
 } from "./Forms";
+import { Review } from "./Review";
 import { Overview } from "./Overview";
 import { Documents } from "./Documents";
 import {
   dateLabel,
+  linkedTreatments,
   display,
   treatments,
   limits,
@@ -160,10 +162,10 @@ function Ledger({
         {filter.reversed_only && (
           <p>Reversed entries · excluded from balances and dashboard totals.</p>
         )}
-        {filter.category && (
+        {(filter.category || filter.metric === "Expenditure") && (
           <p>
-            Amounts reflect only the selected category. Open a row for the full
-            amount.
+            Amounts reflect only the selected allocation. Open a row for the
+            full amount.
           </p>
         )}
         {!data.rows.length && <p>No transactions match this selection.</p>}
@@ -254,6 +256,17 @@ export function Finance({
     change({ ...filter, ...f, page: 1 });
   }
   function drill(f: Filter) {
+    if (
+      home &&
+      f.metric === "Review" &&
+      !filter.account &&
+      !filter.category &&
+      !filter.start &&
+      !filter.end
+    ) {
+      navigate("Review");
+      return;
+    }
     const next = { ...(home ? filter : {}), ...f, page: 1 };
     if (f.metric === "Bank balances" || f.metric === "Card outstanding") {
       delete next.start;
@@ -311,7 +324,7 @@ export function Finance({
           {notice}
         </p>
       )}
-      {home || ledger || page === "Import centre" ? (
+      {page === "Review" ? null : home || ledger || page === "Import centre" ? (
         empty ? (
           <div className="get-started">
             <div>
@@ -420,7 +433,7 @@ export function Finance({
                   }
                 >
                   <option value="">All treatments</option>
-                  {treatments.map((t) => (
+                  {[...treatments, ...linkedTreatments].map((t) => (
                     <option key={t}>{t}</option>
                   ))}
                 </Select>
@@ -465,6 +478,18 @@ export function Finance({
         </>
       ) : ledger ? (
         <Ledger filter={filter} user={user} inspect={inspect} change={change} />
+      ) : page === "Review" ? (
+        user.private ? (
+          <p>Turn off privacy mode to review financial details.</p>
+        ) : (
+          <Review
+            year={user.period}
+            categories={data.categories}
+            accounts={data.accounts}
+            inspect={inspect}
+            edit={(entry) => show({ type: "entry", entry })}
+          />
+        )
       ) : page === "Import centre" ? (
         user.private ? (
           <p>Turn off privacy mode to preview statements.</p>
@@ -473,7 +498,7 @@ export function Finance({
             year={user.period}
             accounts={active}
             saved={saved}
-            view={() => drill({ metric: "Review" })}
+            view={() => navigate("Review")}
           />
         )
       ) : (

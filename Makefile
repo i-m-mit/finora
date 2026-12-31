@@ -43,3 +43,9 @@ test-ledger test-imports test-dashboard test-backup:
 .PHONY: test-vault test-parsers test-import-integrity
 test-vault test-parsers test-import-integrity:
 	cd backend && $(PY) -m pytest -q tests/test_documents.py -k $(subst -,_,$(@:test-%=%))
+
+.PHONY: test-reconciliation test-financial-invariants
+test-reconciliation:
+	cd backend && $(PY) -m pytest -q tests/test_reconciliation.py
+test-financial-invariants:
+	cd backend && $(PY) -m pytest -q tests/test_invariants.py tests/test_finance.py tests/test_documents.py

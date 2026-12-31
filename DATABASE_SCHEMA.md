@@ -49,3 +49,10 @@ The initial chart uses account subledgers, equity, income, expenses, investments
 - `versions` owns original bytes or a legacy batch pointer, a globally unique SHA-256, filename, document month, institution and employer. The pair (document, number) is unique. New batches use an empty legacy blob and a unique digest:revision run key. Read originals and their checksums through versions.
 - `runs` links each batch to a version with a unique revision number, extraction metadata, declared coverage and partial status. `observations` keeps source row, evidence, matches and new/link/exclude decisions. Uniqueness on (batch, event) prevents many-to-one matching within a file. Exclusions have no event.
 - `withdrawals` stores one reasoned withdrawal per run. Triggers forbid updates and deletes to these records. Originals and evidence travel inside the same encrypted backup.
+
+## Implemented revision 0004
+[Accounting migration](backend/migrations/versions/0004_accounting.py) adds append-only tables. No previous journal or evidence row is rewritten.
+- `rule_versions`: greatest ID per rule is current, including disabled rules. Automatic import decisions retain the version and classification in source evidence.
+- `review_flags`: latest flag per journal revision, independent of category. Unclassified entries remain in review even without a flag.
+- `matches`: debit and credit event IDs plus both pre-match journal IDs. `unlinks` retains one reason and UTC timestamp per undone decision. `active_matches` excludes unlinked decisions. The serialised transaction validates both versions, directions, account types, allocation limits and prior use before posting.
+- Loan and EMI principal use liability accounts. Interest and fee lines use the expense ledger. Confirmed reversals offset through clearing. A linked original expense may support multiple partial credits, but a credit cannot be reused.

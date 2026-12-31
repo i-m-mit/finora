@@ -24,6 +24,12 @@ Treatment = Literal[
     "Transfer",
     "Card payment",
     "Adjustment",
+    "Loan received",
+    "Loan repayment",
+    "EMI instalment",
+    "EMI conversion",
+    "Reimbursement",
+    "Reversal",
     "Unclassified",
 ]
 Metric = Literal[
@@ -176,6 +182,8 @@ class Entry(Input):
     notes: str = Field(default="", max_length=1000)
     treatment: Treatment
     amount: Money
+    interest: Money = "0"
+    fees: Money = "0"
     splits: list[Split] = Field(min_length=1, max_length=40)
 
     def checked(self) -> int:
@@ -188,10 +196,35 @@ class Entry(Input):
             raise Problem(
                 "Use positive splits that add up exactly to the transaction amount."
             )
-        if (self.treatment in ("Income", "Refund", "Redemption") and signed < 0) or (
-            self.treatment in ("Expense", "Investment") and signed > 0
+        if (
+            self.treatment
+            in (
+                "Income",
+                "Refund",
+                "Redemption",
+                "Loan received",
+                "Reimbursement",
+                "EMI conversion",
+            )
+            and signed < 0
+        ) or (
+            self.treatment
+            in ("Expense", "Investment", "Loan repayment", "EMI instalment")
+            and signed > 0
         ):
             raise Problem("The direction does not match the accounting treatment.")
+        interest, fees = amount(self.interest), amount(self.fees)
+        if self.treatment in ("Loan repayment", "EMI instalment"):
+            if (
+                len(self.splits) != 1
+                or min(interest, fees) < 0
+                or interest + fees > abs(signed)
+            ):
+                raise Problem(
+                    "Use one principal category and nonnegative charges within the payment."
+                )
+        elif interest or fees:
+            raise Problem("Only loan or EMI payments can include separate charges.")
         return signed
 
 
@@ -214,6 +247,7 @@ class DashboardFilters(Input):
 
 
 class Filters(DashboardFilters):
+    matched_only: bool = False
     reversed_only: bool = False
     query: str = Field(default="", max_length=150)
     treatment: Treatment | None = None
@@ -292,3 +326,50 @@ class Import(FileInput):
     )
     remember: bool = True
     confirm: str | None = None
+
+
+class Revision(Input):
+    event: Identifier
+    version: Identifier
+
+
+class Rule(Input):
+    rule: Identifier | None = None
+    version: Identifier | None = None
+    mode: Literal["Merchant", "Contains", "Exact", "Reference"]
+    pattern: Description
+    direction: Literal["Debit", "Credit"]
+    category: Name
+    treatment: Treatment
+    automatic: bool = False
+    enabled: bool = True
+
+
+class Classification(Input):
+    items: list[Revision] = Field(min_length=1, max_length=100)
+    treatment: Treatment
+    category: Name
+    remember: bool = False
+
+
+class Flag(Revision):
+    flagged: bool
+
+
+class Candidates(Revision):
+    search: str = Field(default="", max_length=150)
+    page: int = Field(default=1, le=1000000, ge=1)
+
+
+class Match(Input):
+    first: Revision
+    second: Revision
+    kind: Literal[
+        "Transfer",
+        "Card payment",
+        "Refund",
+        "Reimbursement",
+        "Reversal",
+        "EMI conversion",
+    ]
+    confirm: bool

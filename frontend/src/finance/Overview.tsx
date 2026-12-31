@@ -130,7 +130,7 @@ export function Overview({
           className="review-link spread"
           onClick={() => drill({ metric: "Review" })}
         >
-          {data.metrics.Review} unclassified · Review before relying on totals{" "}
+          {data.metrics.Review} pending · Review before relying on totals{" "}
           <ArrowRight />
         </button>
       )}

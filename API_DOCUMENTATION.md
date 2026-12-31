@@ -20,7 +20,14 @@ GET /health returns a non-sensitive status. All routes below are relative to /ap
 | POST /transactions/{event}/reverse | Current version and reason. Keeps evidence. |
 | GET /transactions/{event} | Original evidence, optional import metadata and all posting revisions with signed lines. |
 | POST /dashboard | Period plus optional account, start, end, category. Returns positions, totals, monthly activity, spending and available categories. |
-| POST /ledger | Same filters plus query, month (YYYY-MM), treatment, metric, reversed_only, sort, page and size (1–100). Returns rows, count and total over all matching pages. |
+| POST /ledger | Same filters plus query, month (YYYY-MM), treatment, metric, reversed_only, matched_only, sort, page and size (1–100). Returns rows, count and total over all matching pages. |
+| GET /rules · POST /rules | List latest revisions or append one. Send pattern, mode (Merchant, Contains, Exact, Reference), direction (Debit or Credit), treatment, category, automatic and enabled. Include rule and version to edit. |
+| POST /review | Ledger filters; use metric Review for the queue or matched_only for linked transactions. Rows include pending status, match ID if linked and optional suggestion with confidence and reason. |
+| POST /review/flag | event, version (current journal ID), flagged boolean. Unclassified movements always remain pending. |
+| POST /review/classify | items (1–100 event/version pairs), treatment, category and optional remember for one exact description. Atomic; excludes splits and linked movements. |
+| POST /matches/candidates | event, version, optional search and page. Active links plus ranked compatible counterparts across both years, ten per page. |
+| POST /matches | first and second event/version pairs, kind (Transfer, Card payment, Reversal, Refund, Reimbursement, EMI conversion), confirm=true. Returns link ID. |
+| POST /matches/{id}/unlink | confirm=true and reason. Restores changed treatments, allocations and review flags through new journal revisions. |
 | POST /imports | Account, filename, base64 data and one-based header. Omit mapping to inspect; supply zero-based column mapping and optional corrections keyed by source row and column to preview; repeat with confirm token to post. Optional remember flag. |
 | GET /documents · POST /documents | List version metadata and runs, or validate and store filename, base64 data, title, category, YYYY-MM month, optional account/institution/employer and PDF password. Supply document ID to append a version. |
 | PUT /documents/{document} | Action rename with title, delete with confirm, or restore. Affects the logical document, not postings. |
@@ -34,6 +41,6 @@ GET /health returns a non-sensitive status. All routes below are relative to /ap
 
 For POST /imports, a stored version replaces filename and data. Optional password and force_ocr control the reader. start and end declare coverage. Set reviewed after checking PDF/image rows. decisions maps source row numbers to an existing event ID, "new" or "exclude". Resubmit for a fresh preview after changes. A missing token blocks posting. Receipt counts are new, linked and excluded separately. Transaction history includes all supporting sources and withdrawals.
 
-Money inputs are decimal rupee strings; computed amounts in responses are integer paise strings. Raw evidence preserves original units. Expenditure, card debt and investment drill-downs show signed account movements but total them in the dashboard convention. Review counts unclassified records. Dates are ISO business dates. See [statement constraints](DOCUMENT_PARSING.md).
+Money inputs are decimal rupee strings; computed amounts in responses are integer paise strings. Raw evidence preserves original units. Expenditure, card debt and investment drill-downs show signed account movements but total them in the dashboard convention. Review counts unclassified or flagged records once. Loan repayment and EMI instalment use a single split for the total and optional nonnegative interest and fees in INR; the remainder is principal. Only expense lines contribute to Expenditure. Reversal, Reimbursement and EMI conversion require a confirmed match. History includes match and unlink decisions for either event. Dates are ISO business dates. See [statement constraints](DOCUMENT_PARSING.md).
 
 Errors: 401 locked or incorrect password, 403 host/origin/CSRF, 409 existing or stale profile, 413 request size, 415 content type, 422 validation, 429 throttling, 503 protected storage unavailable. Errors do not echo profile input or secrets.

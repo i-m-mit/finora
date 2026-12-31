@@ -1,6 +1,7 @@
 import { formatPaise, type Profile } from "../lib/model";
 export type Page =
   | "Dashboard"
+  | "Review"
   | "Transactions"
   | "Bank accounts"
   | "Credit cards"
@@ -26,8 +27,19 @@ export type Account = {
   minimum_due: string | null;
   total_due: string | null;
 };
-export type Split = { amount: string; category: string };
+export type Suggestion = {
+  confidence: number;
+  reason: string;
+  category?: string;
+  treatment?: string;
+  automatic: boolean;
+};
+export type Split = { ledger: string; amount: string; category: string };
 export type Entry = {
+  archived: number;
+  pending: number | null;
+  matched: number | null;
+  suggestion?: Suggestion | null;
   event: number;
   id: number;
   account: number;
@@ -44,6 +56,14 @@ export type Entry = {
   source_row: number | null;
 };
 export type History = {
+  matches: {
+    id: number;
+    kind: string;
+    counterpart: number;
+    created: string;
+    unlinked: string | null;
+    reason: string | null;
+  }[];
   sources: {
     batch: number;
     version: number;
@@ -109,7 +129,11 @@ export const treatments = [
   "Transfer",
   "Card payment",
   "Adjustment",
+  "Loan received",
+  "Loan repayment",
+  "EMI instalment",
 ];
+export const linkedTreatments = ["Reversal", "Reimbursement", "EMI conversion"];
 export const dateLabel = (day: string) => day.split("-").reverse().join("/");
 export const display = (amount: string | null | undefined, hidden = false) =>
   hidden ? "••••" : amount == null ? "—" : formatPaise(amount);
