@@ -121,7 +121,7 @@ def test_restart_settings_and_lock(workspace):
     with db.transaction(workspace.path, workspace.unlock(PASSWORD + "2")) as con:
         assert (
             con.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            == "0002"
+            == "0003"
         )
         assert con.exec_driver_sql("SELECT count(*) FROM audit_log").scalar_one() >= 5
 

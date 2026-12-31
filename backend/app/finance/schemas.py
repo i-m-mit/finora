@@ -4,7 +4,7 @@ from datetime import date
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, SecretStr, StringConstraints, model_validator
 
 from app.domain import Input, Period, paise, period_for
 
@@ -241,10 +241,50 @@ class Mapping(Input):
     closing: Money | None = None
 
 
-class Import(Input):
-    account: int
-    filename: Name
-    data: str = Field(max_length=5600000)
+Identifier = Annotated[int, Field(gt=0, lt=2**63)]
+
+
+class FileInput(Input):
+    version: Identifier | None = None
+    filename: Name | None = None
+    data: str = Field(default="", max_length=16_000_000)
+    password: SecretStr = Field(default=SecretStr(""), max_length=256)
+    force_ocr: bool = False
+
+
+class Upload(FileInput):
+    document: Identifier | None = None
+    account: Identifier | None = None
+    title: Name
+    category: Name
+    institution: str = Field(default="", max_length=100)
+    employer: str = Field(default="", max_length=100)
+    month: str = Field(pattern=r"^202[5-7]-(0[1-9]|1[0-2])$")
+
+
+class DocumentChange(Input):
+    action: Literal["rename", "delete", "restore"]
+    title: Name | None = None
+    confirm: bool = False
+
+
+class PreviewFile(FileInput):
+    page: int = Field(default=1, le=50, ge=1)
+
+
+class Undo(Input):
+    reason: Name
+    confirm: bool
+
+
+class Import(FileInput):
+    account: Identifier
+    start: date | None = None
+    end: date | None = None
+    decisions: dict[int, Identifier | Literal["new", "exclude"]] = Field(
+        default_factory=dict, max_length=5000
+    )
+    reviewed: bool = False
     header: int = Field(default=1, ge=1, le=100)
     mapping: Mapping | None = None
     corrections: dict[int, dict[str, str]] = Field(

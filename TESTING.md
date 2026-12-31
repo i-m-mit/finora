@@ -32,9 +32,16 @@ These are acceptance scenarios, not claims that later phases pass.
 - make test-keychain: run all backend tests including a temporary macOS Keychain item, removed in a finally block.
 - make build: Next.js static production export.
 - scripts/node.sh npx playwright install chromium: browser install on a fresh machine.
-- make e2e: after building, start temporary loopback processes on ports 3101–3103. Playwright checks empty onboarding, validation, responsive layouts, editing, password rotation, lock, unlock, auto-lock and connection errors. No production profile or Keychain is used by the browser tests.
+- make e2e: after building, start temporary loopback processes on ports 3101–3104. Playwright checks empty onboarding, validation, responsive layouts, editing, password rotation, lock, unlock, auto-lock and connection errors. No production profile or Keychain is used by the browser tests.
 
 ## Ledger regression
 - `make test-ledger test-imports test-dashboard test-backup` runs focused subsets of [the finance tests](backend/tests/test_finance.py). Some tests exercise more than one area. Includes a failed migration and retry, immutable encrypted snapshot, reversals, card repayment, transfers, split allocations, monthly and period filters, duplicate and malformed files, generated XLSX, corrections, restart and restore.
 - [Finance browser test](frontend/tests/finance.spec.ts) uses synthetic bank/card data, invalid then corrected splits and statement balances, search and source history, narrow layouts, privacy, encrypted download, restore to an empty second profile, reversal and history inspection. Requests are monitored for non-local destinations. Production data and browser credentials are not test fixtures.
 - Build before running browser tests. Never replace static assets beneath a running server: restart after a rebuild so the script hash policy matches. The test server alone can point to a separate static export via `FINORA_TEST_BUILD`.
+
+## Phase 3 documents
+Install local Tesseract including English data (see [setup](README.md)). Use a Mac with sandbox-exec, the project Python environment and the system Arial font used for the generated OCR test. No test depends on customer documents.
+- `make test-vault`: generated file versions, content validation, locked access, rename, confirmed deletion/restoration, backup round trip and upgrade of a 0002 batch.
+- `make test-parsers`: synthetic encrypted PDF, wrong password, absence of password in stored records, scanned PDF through actual Tesseract, generic bank/card tables, value dates, sign and activity checks, malformed files and account mismatch.
+- `make test-import-integrity`: overlap and missing periods, multi-source undo, reprocessing, stale confirmation, ambiguous identical movements, manual evidence and explicit subsets.
+- `make build` then `make e2e`: [documents scenario](frontend/tests/documents.spec.ts) prints a synthetic statement in Chromium, uploads, previews, zooms, downloads, renames, posts, inspects coverage, overlaps a CSV, follows the linked event, undoes, reprocesses, versions, deletes and restores. Includes 320/375 px and desktop checks. The other three scenarios remain regression gates.

@@ -9,17 +9,23 @@ from pydantic import Field, SecretStr
 from sqlalchemy import Connection
 
 from app import database as db
-from app.domain import Input, Unlock
-from app.finance import imports, ledger, queries
+from app.domain import Input, Period, Unlock
+from app.finance import imports, ledger, queries, vault
+from app.finance.extraction import extract
 from app.finance.ledger import Row
 from app.finance.schemas import (
     Account,
     DashboardFilters,
+    DocumentChange,
     Filters,
+    Identifier,
     Import,
     Manual,
+    PreviewFile,
     Problem,
     Reversal,
+    Undo,
+    Upload,
 )
 from app.finance.sheets import decode
 from app.session import Session
@@ -93,7 +99,75 @@ def routes(
     @api.post("/imports")
     def statement(req: Request, body: Import) -> Row:
         with transaction(req) as con:
-            return imports.process(con, body)
+            raw, name = vault.resolve(con, body)
+            ledger.account(con, body.account)
+        extracted = extract(
+            raw, name, body.password.get_secret_value(), force=body.force_ocr
+        )
+        with transaction(req) as con:
+            # Do not hold an unlocked session or write lock while the worker parses.
+            vault.resolve(con, body)
+            return imports.process(con, body, raw, name, extracted)
+
+    @api.get("/documents")
+    def listing(req: Request) -> list[Row]:
+        with transaction(req) as con:
+            return vault.catalogue(con)
+
+    @api.post("/documents")
+    def upload(req: Request, body: Upload) -> Row:
+        with transaction(req) as con:
+            raw, name = vault.resolve(con, body)
+        extract(raw, name, body.password.get_secret_value(), mode="validate")
+        with transaction(req) as con:
+            vault.resolve(con, body)
+            return {"version": vault.store(con, body, raw, name)}
+
+    @api.put("/documents/{document}")
+    def change_document(
+        req: Request, document: Identifier, body: DocumentChange
+    ) -> Row:
+        with transaction(req) as con:
+            vault.change(con, document, body)
+            return {"changed": True}
+
+    @api.post("/preview")
+    def preview(req: Request, body: PreviewFile) -> Row:
+        if not body.version:
+            raise Problem("Select a stored version.")
+        with transaction(req) as con:
+            raw, name = vault.resolve(con, body)
+        result = extract(
+            raw, name, body.password.get_secret_value(), mode="preview", page=body.page
+        )
+        with session.mutex:
+            authorise(req)
+            return result
+
+    @api.get("/versions/{version}/download")
+    def download(req: Request, version: Identifier) -> Response:
+        with transaction(req) as con:
+            raw, _ = vault.original(con, version)
+            return Response(
+                raw,
+                media_type="application/octet-stream",
+                headers={"Content-Disposition": "attachment"},
+            )
+
+    @api.get("/coverage/{year}")
+    def periods(req: Request, year: Period) -> list[Row]:
+        with transaction(req) as con:
+            return vault.coverage(con, year)
+
+    @api.get("/imports/{batch}")
+    def import_report(req: Request, batch: Identifier) -> Row:
+        with transaction(req) as con:
+            return vault.report(con, batch)
+
+    @api.post("/imports/{batch}/undo")
+    def undo_import(req: Request, batch: Identifier, body: Undo) -> Row:
+        with transaction(req) as con:
+            return vault.withdraw(con, batch, body)
 
     @api.post("/backup")
     def backup(req: Request, body: Backup) -> Response:

@@ -7,6 +7,7 @@ setup:
 	$(NODE) npm ci --no-audit --no-fund
 	$(MAKE) build
 doctor:
+	@PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" tesseract --version | head -1
 	$(NODE) node --version
 	cd backend && $(PY) -c 'import sys; from sqlcipher3 import dbapi2; from app.storage import system_store; print(sys.version, system_store().__class__.__name__, dbapi2.connect(":memory:").execute("pragma cipher_version").fetchone()[0])'
 build:
@@ -38,3 +39,7 @@ backup restore:
 .PHONY: test-ledger test-imports test-dashboard test-backup
 test-ledger test-imports test-dashboard test-backup:
 	cd backend && $(PY) -m pytest -q tests/test_finance.py -k $(@:test-%=%)
+
+.PHONY: test-vault test-parsers test-import-integrity
+test-vault test-parsers test-import-integrity:
+	cd backend && $(PY) -m pytest -q tests/test_documents.py -k $(subst -,_,$(@:test-%=%))

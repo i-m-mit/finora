@@ -22,8 +22,17 @@ GET /health returns a non-sensitive status. All routes below are relative to /ap
 | POST /dashboard | Period plus optional account, start, end, category. Returns positions, totals, monthly activity, spending and available categories. |
 | POST /ledger | Same filters plus query, month (YYYY-MM), treatment, metric, reversed_only, sort, page and size (1–100). Returns rows, count and total over all matching pages. |
 | POST /imports | Account, filename, base64 data and one-based header. Omit mapping to inspect; supply zero-based column mapping and optional corrections keyed by source row and column to preview; repeat with confirm token to post. Optional remember flag. |
+| GET /documents · POST /documents | List version metadata and runs, or validate and store filename, base64 data, title, category, YYYY-MM month, optional account/institution/employer and PDF password. Supply document ID to append a version. |
+| PUT /documents/{document} | Action rename with title, delete with confirm, or restore. Affects the logical document, not postings. |
+| POST /preview | Stored version, optional page (1–50) and PDF password. Returns rendered PNG data URL or bounded text. |
+| GET /versions/{version}/download | Integrity-checked original bytes as an attachment. |
+| GET /coverage/{year} | Per-account months, missing and overlapping day counts. |
+| GET /imports/{batch} | Extraction metadata and per-row evidence, decisions and linked event IDs. |
+| POST /imports/{batch}/undo | Reason and confirm=true. Returns number of reversals. |
 | POST /backup | Unlocked session, password and recovery passphrase. Returns encrypted application/octet-stream. |
 | POST /restore | Empty installation only. Base64 archive data, recovery passphrase and new password. Unlock separately after restore. |
+
+For POST /imports, a stored version replaces filename and data. Optional password and force_ocr control the reader. start and end declare coverage. Set reviewed after checking PDF/image rows. decisions maps source row numbers to an existing event ID, "new" or "exclude". Resubmit for a fresh preview after changes. A missing token blocks posting. Receipt counts are new, linked and excluded separately. Transaction history includes all supporting sources and withdrawals.
 
 Money inputs are decimal rupee strings; computed amounts in responses are integer paise strings. Raw evidence preserves original units. Expenditure, card debt and investment drill-downs show signed account movements but total them in the dashboard convention. Review counts unclassified records. Dates are ISO business dates. See [statement constraints](DOCUMENT_PARSING.md).
 

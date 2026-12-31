@@ -41,3 +41,11 @@ Bank and card subtypes share account identity; statements and balance snapshots 
 - `journal` and `lines`: each posting has one account line plus one or more counterpart lines. Debit is positive, credit negative. Categories live on counterpart splits. Posting checks zero sum, line count and period. Triggers protect posted entries, lines, batches and events against mutation. Corrections append a full inverse then a replacement in one transaction. A reversal alone removes the old posting from `current_entries`, not from history.
 
 The initial chart uses account subledgers, equity, income, expenses, investments and clearing for review, transfers, card payments and adjustments. There is no tax fact or cross-file reconciliation inferred here. Raw source and audit snapshots preserve input text; derived amounts are exact integer paise.
+
+## Implemented revision 0003
+[Documents migration](backend/migrations/versions/0003_documents.py) keeps existing batches, mappings, journals and events intact. Legacy files are referenced in place, one logical document and version per old batch. Legacy coverage is unknown, not inferred from activity.
+
+- `documents` holds the stable identity, account and type. `document_changes` adds rename, deletion and restoration events. The `vault` view projects the latest title and visibility.
+- `versions` owns original bytes or a legacy batch pointer, a globally unique SHA-256, filename, document month, institution and employer. The pair (document, number) is unique. New batches use an empty legacy blob and a unique digest:revision run key. Read originals and their checksums through versions.
+- `runs` links each batch to a version with a unique revision number, extraction metadata, declared coverage and partial status. `observations` keeps source row, evidence, matches and new/link/exclude decisions. Uniqueness on (batch, event) prevents many-to-one matching within a file. Exclusions have no event.
+- `withdrawals` stores one reasoned withdrawal per run. Triggers forbid updates and deletes to these records. Originals and evidence travel inside the same encrypted backup.

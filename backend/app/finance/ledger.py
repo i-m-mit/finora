@@ -258,7 +258,7 @@ def record(
 def history(con: Connection, event: int) -> Row:
     source = (
         con.exec_driver_sql(
-            """SELECT e.*,b.filename,b.parser,b.digest,b.mapping FROM events e LEFT JOIN batches b ON b.id=e.batch WHERE e.id=?""",
+            """SELECT e.*,b.filename,b.parser,v.digest,b.mapping FROM events e LEFT JOIN batches b ON b.id=e.batch LEFT JOIN runs r ON r.batch=b.id LEFT JOIN versions v ON r.version=v.id WHERE e.id=?""",
             (event,),
         )
         .mappings()
@@ -283,4 +283,13 @@ def history(con: Connection, event: int) -> Row:
         "mapping": mapping,
         "evidence": json.loads(source["evidence"]),
         "entries": entries,
+        "sources": [
+            {**r, "evidence": json.loads(r["evidence"])}
+            for r in con.exec_driver_sql(
+                """SELECT o.batch,o.source_row,o.decision,o.evidence,r.version,b.filename,b.parser,w.reason AS withdrawn
+        FROM observations o JOIN runs r ON o.batch=r.batch JOIN batches b ON b.id=o.batch LEFT JOIN withdrawals w ON w.batch=r.batch
+        WHERE o.event=? ORDER BY o.batch""",
+                (event,),
+            ).mappings()
+        ],
     }

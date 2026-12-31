@@ -1,5 +1,24 @@
 # Progress · 31 December 2026
-**Phase 2 — ledger implemented and verified.** Running locally at [127.0.0.1:3100](http://127.0.0.1:3100/). See the [README](README.md) for upgrade, entry, import and recovery instructions. Phase 3 has not started.
+**Phase 3 — documents implemented and verified for generic layouts.** Running locally at [127.0.0.1:3100](http://127.0.0.1:3100/). See the [README](README.md) and [supported formats](DOCUMENT_PARSING.md). Phase 4 has not started.
+
+## Phase 3 delivery
+- Revision 0003 adds versioned encrypted originals, rename and recoverable deletion history, extraction revisions, row evidence and reversible imports. The migration indexes legacy batches without copying their original bytes. Default backup and restore include the vault.
+- Import centre now has Statement, Document vault and Coverage views. Search or filter versions, preview pages with zoom, download originals, inspect links and corrections, undo or reprocess. Removal is not permanent erasure and never silently reverses postings.
+- Sandboxed per-request PDFium, Tesseract and spreadsheet readers; ephemeral PDF password handling, bank and card table layouts, direct and OCR evidence, explicit review and partial-import decisions. Confirmation revalidates against the current ledger. Overlaps can share an event, ambiguous choices require review, and withdrawals preserve manual and still-supported records.
+- Per-account coverage tracks declared complete statement intervals, not upload dates or guesses from transaction activity.
+
+## Phase 3 verification
+- Installed runtime and fixture dependencies and Tesseract 5.5.6. Locked sync, doctor, Ruff, ESLint, strict mypy, TypeScript and production build passed. Editor diagnostics were unavailable; the standalone checkers completed.
+- Native Keychain run: 32 backend tests passed. Normal run: 31 passed, one opt-in Keychain test skipped, two Vitest tests passed. All three Phase 3 targets passed: vault 3, parsers 4, import integrity 3. All Phase 2 targets passed again. These are subsets, not extra counts.
+- Verified old encrypted batch upgrade and restore, malformed files, wrong passwords, real scanned-PDF OCR, review gating, duplicate files, stale previews, one-to-one matches, legitimate identical purchases, partial imports, coverage gaps, preserving manual/shared activity and reprocessing. Fixture data only.
+- Four Chromium workflows passed on the production build, including narrow layouts, error and lock states, PDF preview and download, coverage, version replacement, removal/restoration and unchanged ledger totals after overlapping evidence. Fixed duplicate source labels, improved mobile tab contrast and added zoom after preview inspection. The local server was restarted and repeat startup returned successfully. Shared browser: 860 px, no overflow, health 200, unauthenticated vault 401. No personal profile was created or unlocked.
+
+## Current limitations and next work
+English OCR and generic layouts only. Institution-specific bank and card layouts await representative sanitised fixtures. Check OCR and ambiguous matches manually; changed transaction dates or amounts can escape overlap detection. Missing or partial statement intervals do not prove coverage. Deletion retains audit evidence. Physical second-Mac recovery, Safari/Firefox and an independent security audit remain unverified. Starlette still warns about its test client.
+
+**Next: Phase 4 — accounting MVP.** Build editable rules, classification review and reconciliation for transfers, cards, refunds, EMI, loans and investments. Do not infer tax facts from statement labels.
+
+## Phase 2 record
 
 ## Phase 2 delivery
 - Encrypted migration 0002, including an encrypted snapshot before upgrading from 0001. Simulated an interrupted upgrade, retried successfully and checked that the first snapshot was preserved. The live installation was not seeded or unlocked. Migration runs on setup, unlock or restore.
@@ -13,10 +32,9 @@
 - `make e2e`: 3 Chromium scenarios passed against disposable synthetic workspaces and the final production export. Tested split errors and edits, corrected import preview, duplicate rejection, search, dashboard drill, privacy, backup download, fresh restore, source history and reversal, plus Phase 1 regressions. Checked 320–1440 px layouts. Fixed narrow date controls and verified mobile navigation.
 - Rebuilt and restarted the Start Finora task. The shared browser rendered first-time setup and restore without overflow at 1152 px. Health returned 200; the locked transaction endpoint returned 401. No personal financial records were used for verification.
 
-## Limits and next work
+### Limits at the Phase 2 handoff
 Only the [documented generic formats](DOCUMENT_PARSING.md) are supported. Opening date and amount are fixed after creation. Exact files are blocked, not different files containing overlapping transactions. Coverage, card settlement and transfer matching are not automatic. Classification is manual and totals are not tax calculations. Web backup/restore limits are 63 MB database / 64 MB archive; use offline recovery for larger files. No second physical Mac, Safari/Firefox or independent security audit was tested. Starlette emits a test-client deprecation warning.
 
-**Next: Phase 3 — documents.** Start with versioned evidence storage, isolated parsing and fixtures, then coverage, overlap review and reversible batches. No bank-specific layout or tax-rule support is claimed. See [the roadmap](IMPLEMENTATION_PLAN.md).
 
 ## Phase 1 record · 30 December 2026
 

@@ -24,9 +24,31 @@ type Mapping = Partial<Record<Column, number | null>> & {
   opening?: string | null;
   closing?: string | null;
 };
-type Headers = { headers: string[]; sample: string[]; saved: Mapping | null };
+type Headers = {
+  parser: string;
+  details: Record<string, string>;
+  review: boolean;
+  headers: string[];
+  sample: string[];
+  saved: Mapping | null;
+};
 type Row = {
   row: number;
+  activity?: string;
+  decision?: number | "new" | "exclude" | null;
+  candidates?: {
+    event: number;
+    description: string;
+    reference: string;
+    reasons: string[];
+  }[];
+  source?: {
+    page: number;
+    line: number;
+    text: string;
+    method: string;
+    confidence: number;
+  };
   day: string;
   description: string;
   amount: string;
@@ -42,8 +64,17 @@ type Preview = {
   closing: string | null;
   token: string | null;
   issues: string[];
+  overlaps: number[];
+  partial: boolean;
+  linked: number;
 };
-type Receipt = { batch: number; count: number; periods: string[] };
+type Receipt = {
+  linked: number;
+  excluded: number;
+  batch: number;
+  count: number;
+  periods: string[];
+};
 const guesses: Record<Column, RegExp> = {
   day: /^(transaction date|date|txn date|posted date)$/i,
   description: /^(narration|description|details|particulars)$/i,
@@ -73,16 +104,28 @@ function suggest(headers: string[]) {
 
 export function Importer({
   accounts,
+  stored,
+  clear,
   saved,
   view,
 }: {
   accounts: Account[];
+  stored?: { version: number; filename: string; account: number | null };
+  clear: () => void;
   saved: () => void;
   view: () => void;
 }) {
   const [account, pick] = useState<number | undefined>(
-    accounts.find((a) => !a.archived)?.id,
+    stored?.account ?? accounts.find((a) => !a.archived)?.id,
   );
+  const [password, setPassword] = useState("");
+  const [force, setForce] = useState(false);
+  const [reviewed, acknowledge] = useState(false);
+  const [start, setStart] = useState(""),
+    [end, setEnd] = useState("");
+  const [decisions, decide] = useState<
+    Record<number, "exclude" | "new" | number>
+  >({});
   const [file, select] = useState<File>();
   const [header, setHeader] = useState("1");
   const [info, setInfo] = useState<Headers>();
@@ -99,6 +142,12 @@ export function Importer({
     [dirty, mark] = useState(false);
   const [editing, edit] = useState<number>();
   function reset() {
+    setPassword("");
+    setForce(false);
+    acknowledge(false);
+    decide({});
+    setStart("");
+    setEnd("");
     setInfo(undefined);
     review(undefined);
     fail("");
@@ -109,29 +158,46 @@ export function Importer({
   }
   function change(patch: Mapping) {
     map({ ...mapping, ...patch });
+    decide({});
+    acknowledge(false);
     review(undefined);
     edit(undefined);
     fail("");
     move(0);
   }
   async function run(mode: "inspect" | "preview" | "confirm") {
-    if (!account || !file) return fail("Choose an account and a statement.");
-    if (!file.size || file.size > 4000000)
-      return fail("Choose a non-empty statement no larger than 4 MB.");
+    if (!account || (!file && !stored))
+      return fail("Choose an account and a statement.");
+    if (file && (!file.size || file.size > 12000000))
+      return fail("Choose a non-empty statement no larger than 12 MB.");
     wait(true);
     fail("");
     try {
       const body = {
         account,
-        filename: file.name,
-        data: await readFile(file, 4000000),
+        ...(stored
+          ? { version: stored.version }
+          : { filename: file!.name, data: await readFile(file!, 12000000) }),
+        password,
+        force_ocr: force,
+        start: start || null,
+        end: end || null,
+        decisions,
+        reviewed,
         header: Number(header),
         remember,
       };
       if (mode === "inspect") {
         const meta = await request<Headers>("imports", body);
         setInfo(meta);
-        map(meta.saved ?? suggest(meta.headers));
+        const details = meta.details;
+        map({
+          ...(meta.saved ?? suggest(meta.headers)),
+          opening: details.opening?.replace(/[₹, ]/g, ""),
+          closing: details.closing?.replace(/[₹, ]/g, ""),
+        });
+        setStart(details.start ?? "");
+        setEnd(details.end ?? "");
       } else if (mode === "preview") {
         const result = await request<Preview>("imports", {
           ...body,
@@ -167,7 +233,14 @@ export function Importer({
     return (
       <article className="panel fields">
         <CheckCircle2 />
-        <h2>Imported {receipt.count} transactions</h2>
+        <h2>
+          Imported {receipt.count}{" "}
+          {receipt.count === 1 ? "transaction" : "transactions"}
+        </h2>
+        <p>
+          {receipt.linked} matched existing records · {receipt.excluded}{" "}
+          excluded{receipt.excluded > 0 ? " · Partial import" : ""}
+        </p>
         <p>
           Batch #{receipt.batch} ·{" "}
           {receipt.periods.map((p) => p.replaceAll("_", " ")).join(", ")}.
@@ -175,7 +248,13 @@ export function Importer({
           year to see them.
         </p>
         <div className="spread">
-          <button className="back" onClick={() => finish(undefined)}>
+          <button
+            className="back"
+            onClick={() => {
+              finish(undefined);
+              clear();
+            }}
+          >
             Import another file
           </button>
           <button className="primary" onClick={view}>
@@ -189,8 +268,9 @@ export function Importer({
       <article className="panel fields">
         <h2>Choose a statement</h2>
         <p>
-          Use a UTF-8 CSV or a single-sheet XLSX file. Up to 4 MB and 5,000
-          records. All processing stays on this Mac.
+          PDF or image (12 MB), UTF-8 CSV or single-sheet XLSX (4 MB). Up to
+          5,000 records. Scans use local English OCR. All processing stays on
+          this Mac.
         </p>
         <div className="pair">
           <AccountSelect
@@ -213,18 +293,49 @@ export function Importer({
             }}
           />
         </div>
-        <label className="upload">
-          <FileSpreadsheet />
-          Statement file
-          <input
-            type="file"
-            accept=".csv,.xlsx"
-            onChange={(e) => {
-              select(e.target.files?.[0]);
-              reset();
-            }}
-          />
-        </label>
+        {stored ? (
+          <p>
+            {stored.filename} · Stored version #{stored.version}{" "}
+            <button className="back" onClick={clear}>
+              Choose another
+            </button>
+          </p>
+        ) : (
+          <label className="upload">
+            <FileSpreadsheet />
+            Statement file
+            <input
+              type="file"
+              accept=".csv,.xlsx,.pdf,.png,.jpg,.jpeg"
+              onChange={(e) => {
+                select(e.target.files?.[0]);
+                reset();
+              }}
+            />
+          </label>
+        )}
+        {/\.pdf$/i.test(stored?.filename ?? file?.name ?? "") && (
+          <>
+            <Field
+              label="PDF password (if required)"
+              type="password"
+              autoComplete="off"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <label>
+              <input
+                type="checkbox"
+                checked={force}
+                onChange={(e) => {
+                  reset();
+                  setForce(e.target.checked);
+                }}
+              />
+              Read all pages with OCR instead of embedded text
+            </label>
+          </>
+        )}
         {!info && (
           <button className="primary" onClick={() => run("inspect")}>
             Read columns <ArrowRight />
@@ -234,6 +345,35 @@ export function Importer({
       {info && (
         <article className="panel fields">
           <h2>Match columns</h2>
+          <p>
+            {info.parser} ·{" "}
+            {Object.values(info.details).join(" · ") ||
+              "Check the first row below."}
+          </p>
+          <div className="pair">
+            <Field
+              type="date"
+              label="Statement from"
+              value={start}
+              onChange={(e) => {
+                setStart(e.target.value);
+                review(undefined);
+              }}
+            />
+            <Field
+              type="date"
+              label="Statement through"
+              value={end}
+              onChange={(e) => {
+                setEnd(e.target.value);
+                review(undefined);
+              }}
+            />
+          </div>
+          <p className="hint">
+            Enter both dates for coverage tracking. Leave blank if the full
+            statement period is unknown.
+          </p>
           <p>
             {info.saved
               ? "Saved mapping loaded."
@@ -331,17 +471,26 @@ export function Importer({
             Credits {display(preview.inflow)} · Debits{" "}
             {display(preview.outflow)}
             <br />
-            {preview.opening === null
-              ? "Balances not supplied — totals are unverified."
-              : "Opening " +
-                display(preview.opening) +
-                " · Closing " +
-                display(preview.closing)}
+            {preview.partial
+              ? "Partial import · full statement balances unverified."
+              : preview.opening === null
+                ? "Balances not supplied — totals are unverified."
+                : "Opening " +
+                  display(preview.opening) +
+                  " · Closing " +
+                  display(preview.closing)}
           </p>
           <p>
-            Dates determine the year. All rows will start as Unclassified. Check
-            for overlaps with previous files; only identical files are blocked.
+            {preview.linked} linked to existing transactions, not posted again.
+            New entries start unclassified. Excluded rows remain as evidence but
+            do not affect totals.
           </p>
+          {!!preview.overlaps.length && (
+            <p>
+              Overlaps with batches: {preview.overlaps.join(", ")}. Check the
+              matches below.
+            </p>
+          )}
           {preview.issues.map((s) => (
             <p role="alert" key={s}>
               {s}
@@ -367,7 +516,53 @@ export function Importer({
                   </span>
                   <b>{r.amount && display(r.amount)}</b>
                 </button>
+                {r.activity && (
+                  <p>
+                    Card activity suggestion: {r.activity} · Verify before
+                    classifying
+                  </p>
+                )}
+                {r.source?.page && (
+                  <p className="hint">
+                    Page {r.source.page} · Line {r.source.line} ·{" "}
+                    {r.source.method} {r.source.confidence}% · {r.source.text}
+                  </p>
+                )}
                 {r.error && <p className="danger">{r.error}</p>}
+                <Select
+                  label={"Action for row " + r.row}
+                  value={decisions[r.row] ?? r.decision ?? ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    decide({
+                      ...decisions,
+                      [r.row]:
+                        value === "new" || value === "exclude"
+                          ? value
+                          : Number(value),
+                    });
+                    mark(true);
+                    acknowledge(false);
+                  }}
+                >
+                  <option value="" disabled>
+                    {r.error
+                      ? "Fix this row or exclude it"
+                      : "Review possible duplicate"}
+                  </option>
+                  <option value="new">
+                    {r.candidates
+                      ? "Keep as separate transaction"
+                      : "Import as new"}
+                  </option>
+                  {r.candidates?.map((c) => (
+                    <option key={c.event} value={c.event}>
+                      Link #{c.event} · {c.description} {c.reference} ·{" "}
+                      {c.reasons.join(", ") || "date and amount only"}
+                    </option>
+                  ))}
+                  <option value="exclude">Exclude from this import</option>
+                </Select>
                 {editing === r.row && (
                   <div className="pair">
                     {info.headers.map((h, i) => (
@@ -384,6 +579,12 @@ export function Importer({
                             },
                           });
                           mark(true);
+                          acknowledge(false);
+                          decide((previous) => {
+                            const next = { ...previous };
+                            delete next[r.row];
+                            return next;
+                          });
                         }}
                       />
                     ))}
@@ -404,6 +605,24 @@ export function Importer({
               Next
             </button>
           </div>
+          {info.review && (
+            <label>
+              <input
+                type="checkbox"
+                checked={reviewed}
+                onChange={(e) => {
+                  acknowledge(e.target.checked);
+                  mark(true);
+                }}
+              />
+              I checked the extracted rows against every page.
+            </label>
+          )}
+          {dirty && (
+            <p role="status">
+              Changes pending. Recheck the preview before confirming.
+            </p>
+          )}
           <button className="back" onClick={() => run("preview")}>
             Recheck preview
           </button>

@@ -44,6 +44,14 @@ export type Entry = {
   source_row: number | null;
 };
 export type History = {
+  sources: {
+    batch: number;
+    version: number;
+    filename: string;
+    source_row: number;
+    withdrawn: string | null;
+    evidence: Record<string, unknown>;
+  }[];
   filename: string | null;
   source_row: number | null;
   parser: string | null;

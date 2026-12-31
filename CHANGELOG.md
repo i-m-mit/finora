@@ -7,3 +7,5 @@
 - Added encrypted ledger revision 0002, account and card management, split transactions, corrections, reversals and searchable posting evidence.
 - Added generic local CSV/XLSX previews, reusable mappings, balance checks, atomic confirmation and exact-file duplicate protection.
 - Added source-linked dashboard totals and encrypted download and first-run restore. Retained offline recovery and made pre-migration snapshots safe to retry.
+- Added document migration 0003, an encrypted versioned vault, isolated PDF/image/table readers, password support, local English OCR and generic bank/card statement layouts.
+- Added overlap review, explicit subsets, daily coverage by month, multi-source evidence, batch undo and reprocessing. Existing originals remain accessible after upgrade. No institution-specific layout is certified.

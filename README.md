@@ -6,7 +6,7 @@ See [progress](PROGRESS.md), [implementation plan](IMPLEMENTATION_PLAN.md), [arc
 
 ## Run on macOS
 
-From the project root, with Node 24 (directly or through NVM), uv, make and a working macOS login Keychain:
+Use Node 24 (directly or through NVM), uv, make, macOS with /usr/bin/sandbox-exec and a working login Keychain. Install Tesseract with English language data for offline OCR (`brew install tesseract` if not already installed). From the project root:
 
     make setup
     make doctor
@@ -24,8 +24,17 @@ For an upgrade, stop the old server before running `make setup` and `make start`
 
 1. Add a **Bank account** or **Credit card**. Use the last four digits and the opening position immediately before the first transaction. Enter card debt as positive. Check the opening date and amount before saving: both are fixed. Manage edits metadata or archives the account without removing history.
 2. Under **Transactions**, add a positive amount, direction and accounting treatment. Split amounts must add up exactly. Select or type categories. Open a row to inspect its source and balanced postings, correct it, or reverse it with a reason. Use **Status → Reversed** to find removed entries.
-3. For statements, select **Import centre**, the account and header row, then **Read columns**. Check the mapping, preview all rows, resolve errors, recheck and confirm. Only identical files are blocked; check overlaps yourself. Review unclassified records and set the treatment yourself. See [supported formats and limits](DOCUMENT_PARSING.md).
+3. For statements, select **Import centre**, the account and header row, then **Read columns**. Check the mapping, preview all rows, resolve errors, recheck and confirm. Identical files are blocked. Inspect proposed links and resolve ambiguous overlaps before confirming. Review unclassified records and set the treatment yourself. See [supported formats and limits](DOCUMENT_PARSING.md).
 4. Select a dashboard figure, category or month to inspect its matching ledger. Positions include openings and earlier years; annual flows do not. Card purchases count as expenses when classified, repayments do not. The bank side of a repayment is a cash outflow. Transfers require manual classification on each side. Income is not a tax calculation. No automatic matching or coverage checks are claimed.
+
+## Documents
+
+Use **Import centre → Document vault** to upload, search, filter, preview, download, rename, replace or restore documents. The vault accepts PDF, PNG, JPEG, CSV, XLSX and JSON. Uploading a file alone does not change the ledger. A new version preserves earlier versions and does not supersede their postings automatically. Downloaded originals are outside Finora’s encryption; store them privately.
+
+- **Statement** reads spreadsheets and supported bank or card tables in PDFs and images. Enter a PDF password only for the current operation. For scans with a text header but no readable table, select OCR for all pages. Inspect the extracted text and totals against the original. Correct or explicitly exclude bad rows and recheck the preview. Exclusions make the import partial.
+- **Coverage** compares complete, dated statements by account for the selected year. Enter full coverage dates, not the dates of the first and last purchases. Missing or overlapping days are evidence checks, not estimates of spending.
+- **Import details** shows source cells, extraction, matches and linked postings. **Undo import** requires a reason and confirmation. It reverses current imported postings, including corrections, only when no other active batch supports them. Manual entries are never reversed by this action. Reactivate archived accounts before reversing. Reprocess the stored version after undo.
+- **Delete** removes all versions from the active list after confirmation; it does not erase evidence or alter reports. Use **Deleted items → Restore** to recover them. Use Undo import separately if needed.
 
 ## Recovery
 

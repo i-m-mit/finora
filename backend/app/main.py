@@ -106,9 +106,11 @@ def create_app(workspace: Workspace, port: int = PORT) -> FastAPI:
             ):
                 return JSONResponse({"detail": "Refresh Finora and try again."}, 403)
             size = req.headers.get("content-length", "")
-            limit = {"/api/v1/imports": 8_000_000, "/api/v1/restore": 86_000_000}.get(
-                req.url.path, 16384
-            )
+            limit = {
+                "/api/v1/imports": 20_000_000,
+                "/api/v1/documents": 17_000_000,
+                "/api/v1/restore": 86_000_000,
+            }.get(req.url.path, 16384)
             if not size.isdecimal() or len(size) > 8 or int(size) > limit:
                 return JSONResponse({"detail": "Request too large."}, 413)
             if req.headers.get("content-type", "").split(";")[0] != "application/json":

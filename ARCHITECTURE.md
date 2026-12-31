@@ -9,7 +9,11 @@ flowchart TD
   Session --> Keychain
   Session --> Services[Domain services]
   Services --> SQLCipher
-  Services -. future .-> Vault[Encrypted vault and local workers]
+  Services --> Vault[Versioned vault]
+  Vault --> SQLCipher
+  Services -->|pipes| Worker[Isolated reader]
+  Worker --> PDFium
+  Worker --> Tesseract
   Services --> Ledger[Balanced ledger and projections]
   Ledger --> SQLCipher
   Ledger -. future .-> Facts[Confirmed tax facts]
@@ -20,6 +24,11 @@ flowchart TD
 See [roadmap](IMPLEMENTATION_PLAN.md) for implementation status. Keep Python domain logic independent of HTTP, with SQLAlchemy for portable persistence and Alembic for upgrades. A future PostgreSQL adapter will require migration and security testing. Private runtime files live outside Git in ~/Library/Application Support/Finora. UI uses local fonts, navy, ivory, gold and emerald, Indian currency formatting and DD/MM/YYYY.
 
 ## Ledger boundary
-The unlocked workspace owns a transient TanStack Query client. No persisted browser cache or external data processor is used. The finance router validates typed requests and serialises each unit of work with the session mutex. Storage is an encrypted SQLAlchemy transaction. The sheet reader only returns source cells; the import service validates mappings and prepares movements, then calls the same posting service as manual entry after confirmation. See [ingestion](DOCUMENT_PARSING.md).
+The unlocked workspace owns a transient TanStack Query client. No persisted browser cache or external data processor is used. The finance router validates typed requests and serialises each unit of work with the session mutex. Storage is an encrypted SQLAlchemy transaction. Isolated readers return source cells, page evidence and metadata; the import service validates mappings and prepares movements, then calls the same posting service as manual entry after confirmation. See [ingestion](DOCUMENT_PARSING.md).
 
 Reporting uses one projection for both metrics and drill-down. Category filters allocate only matching splits, never the whole mixed transaction. Expenditure is expenses less refunds. Investments are purchases, not market value. Cash flow includes unclassified bank movements but not openings, card-side movements or transfers. Positions cover every posting through the end date, including reversals and prior periods; the drill-down shows the equivalent net current entries. Card debt is the negative of its account balance. Totals use arbitrary-precision integer addition; rupee formatting uses BigInt.
+
+## Document boundary
+A locked session cannot read vault content. The API authorises, checks identity and obtains immutable source bytes, then releases both database and session locks before extraction. It rechecks authorisation and version availability before processing results. Preview has no posting side effects. Confirmation repeats extraction and validates the preview fingerprint against current candidates and date overlaps inside the write transaction.
+
+New observations can support an existing event without duplicating its posting. The posting owner and later corroborating sources are distinct. Batch undo appends a withdrawal, then reverses only current import-owned events without active evidence. Financial reports still read the ledger, not the vault. See [schema](DATABASE_SCHEMA.md) and [ingestion](DOCUMENT_PARSING.md).

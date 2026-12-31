@@ -539,6 +539,20 @@ export function Evidence({
           <pre>{JSON.stringify(data.evidence, null, 2)}</pre>
         </details>
       </details>
+      {data.sources
+        .filter((s) => s.batch !== r.batch || s.withdrawn)
+        .map((s) => (
+          <details key={s.batch}>
+            <summary>
+              Batch #{s.batch} · Version #{s.version} ·{" "}
+              {s.withdrawn ? "Withdrawn" : "Linked evidence"}
+            </summary>
+            <p>
+              {s.filename} · Row {s.source_row}
+            </p>
+            <pre>{JSON.stringify(s.evidence, null, 2)}</pre>
+          </details>
+        ))}
       <h3>Posting history · latest first</h3>
       {data.entries.map((j) => (
         <section key={j.id} className="revision">

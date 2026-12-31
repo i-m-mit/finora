@@ -13,7 +13,7 @@ import {
   Modal,
 } from "./Forms";
 import { Overview } from "./Overview";
-import { Importer } from "./Importer";
+import { Documents } from "./Documents";
 import {
   dateLabel,
   display,
@@ -90,7 +90,7 @@ function Accounts({
             {a.balance === null
               ? "Opens " + dateLabel(a.opened)
               : "Last record: " + dateLabel(a.last_day || a.opened)}{" "}
-            · Coverage unverified
+            · See Import centre for coverage
           </p>
           {card && (
             <button className="card-info" onClick={() => edit(a)}>
@@ -466,16 +466,16 @@ export function Finance({
       ) : ledger ? (
         <Ledger filter={filter} user={user} inspect={inspect} change={change} />
       ) : page === "Import centre" ? (
-        !empty &&
-        (user.private ? (
+        user.private ? (
           <p>Turn off privacy mode to preview statements.</p>
         ) : (
-          <Importer
+          <Documents
+            year={user.period}
             accounts={active}
             saved={saved}
             view={() => drill({ metric: "Review" })}
           />
-        ))
+        )
       ) : (
         <Accounts
           data={data}

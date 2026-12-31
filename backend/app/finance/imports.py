@@ -8,11 +8,22 @@ from datetime import date, datetime, timedelta
 from pydantic import ValidationError
 from sqlalchemy import Connection
 
+from app.finance.layouts import card_activity
 from app.finance.ledger import Row, account, audit, record
-from app.finance.schemas import Entry, Import, Mapping, Problem, Split, amount, period
-from app.finance.sheets import decode, read
+from app.finance.overlap import reconcile
+from app.finance.schemas import (
+    Entry,
+    Import,
+    Mapping,
+    Problem,
+    Split,
+    Upload,
+    amount,
+    period,
+)
+from app.finance.vault import store
 
-VERSION = "generic-1"
+VERSION = "generic-2"
 
 
 def money(value: str) -> int:
@@ -50,6 +61,8 @@ def signed(row: list[str], m: Mapping) -> int:
             side = row[m.direction].strip().upper()
             if side not in ("D", "DR", "DEBIT", "C", "CR", "CREDIT"):
                 raise Problem("Expected a debit or credit indicator.")
+            if value < 0 and side in ("C", "CR", "CREDIT"):
+                raise Problem("Negative amount conflicts with the credit indicator.")
             value = abs(value) * (-1 if side in ("D", "DR", "DEBIT") else 1)
         elif m.invert:
             value = -value
@@ -79,16 +92,29 @@ def validate_mapping(m: Mapping, width: int) -> None:
         raise Problem("Supply both statement balances, or neither.")
 
 
-def process(con: Connection, body: Import) -> Row:
+def process(
+    con: Connection, body: Import, raw: bytes, filename: str, extracted: Row
+) -> Row:
     acct = account(con, body.account)
-    raw = decode(body.data, 4_000_000)
     digest = hashlib.sha256(raw).hexdigest()
-    previous = con.exec_driver_sql(
-        "SELECT id FROM batches WHERE digest=?", (digest,)
-    ).first()
-    if previous:
-        raise Problem(f"Duplicate file. Already imported in batch {previous.id}.")
-    source = read(raw, body.filename)
+    source = {int(n): row for n, row in extracted["rows"].items()}
+    meta = extracted["meta"]
+    details = extracted.get("details", {})
+    if details.get("range"):
+        raw_days = re.findall(r"\d{1,4}[./-]\d{1,2}[./-]\d{2,4}", details["range"])
+        if len(raw_days) == 2:
+            try:
+                details["start"], details["end"] = [
+                    parse_day(v, "DMY", False).isoformat() for v in raw_days
+                ]
+            except Problem:
+                pass
+    if meta and body.header != 1:
+        raise Problem("The table header is detected automatically. Use header row 1.")
+    if details.get("suffix") and details["suffix"] != acct["suffix"]:
+        raise Problem(
+            "The account number on the statement does not match the selected account."
+        )
     header = source.get(body.header, [])
     if len(header) < 2:
         raise Problem("Select the header row with at least two columns.")
@@ -108,11 +134,14 @@ def process(con: Connection, body: Import) -> Row:
         ).scalar()
         return {
             "headers": header,
+            "parser": extracted["parser"],
+            "details": details,
+            "review": bool(meta),
             "sample": data[0][1],
             "saved": json.loads(saved) if saved else None,
         }
     validate_mapping(m, len(header))
-    if body.corrections.keys() - {n for n, _ in data}:
+    if (body.corrections.keys() | body.decisions.keys()) - {n for n, _ in data}:
         raise Problem("Correct only rows included in the preview.")
     card = acct["kind"] == "Card"
     factor = -1 if card else 1
@@ -124,12 +153,17 @@ def process(con: Connection, body: Import) -> Row:
     prepared: list[tuple[Entry, int, Row]] = []
     inflow = outflow = 0
     last: date | None = None
-    excel = body.filename.lower().endswith(".xlsx")
+    excel = filename.lower().endswith(".xlsx")
+    excluded = {n for n, action in body.decisions.items() if action == "exclude"}
+    first_segment = True
     for n, original in data:
         cells = original + [""] * (len(header) - len(original))
         patch = body.corrections.get(n, {})
         out: Row = {
             "row": n,
+            "source": meta.get(str(n))
+            or {"method": "Spreadsheet", "row": n, "confidence": 100},
+            "original": original,
             "day": cells[m.day],
             "description": cells[m.description],
             "amount": "",
@@ -137,6 +171,11 @@ def process(con: Connection, body: Import) -> Row:
             "reference": "",
         }
         rows.append(out)
+        if n in excluded:
+            out.update(cells=cells, decision="exclude", corrections=patch)
+            first_segment = False
+            running = None
+            continue
         try:
             if len(cells) > len(header) and any(cells[len(header) :]):
                 raise Problem("Extra columns. Check your header row.")
@@ -182,11 +221,15 @@ def process(con: Connection, body: Import) -> Row:
             )
             actual = money(cells[m.balance]) * factor if m.balance is not None else None
             if running is None and actual is not None:
-                opening = running = actual - value
+                running = actual - value
+                if first_segment:
+                    opening = running
             if running is not None:
                 running += value
                 if actual is not None and running != actual:
                     raise Problem("Running balance does not match this movement.")
+            if card:
+                out["activity"] = card_activity(entry.description)
             inflow += max(value, 0)
             outflow += max(-value, 0)
             prepared.append(
@@ -195,6 +238,8 @@ def process(con: Connection, body: Import) -> Row:
                     n,
                     {
                         "original": original,
+                        "source": out["source"],
+                        "activity": out.get("activity"),
                         "corrections": patch,
                         "value_date": value_day,
                         "parsed": entry.model_dump(mode="json"),
@@ -209,14 +254,50 @@ def process(con: Connection, body: Import) -> Row:
                 else "Check description and reference lengths."
             )
         out["cells"] = cells
-    issues = []
-    if m.closing is not None and running != factor * amount(m.closing):
+    issues = reconcile(con, body, prepared, rows)
+    if meta and not body.reviewed:
+        issues.append(
+            "Check the extracted rows against every page and acknowledge the review."
+        )
+    if (body.start is None) != (body.end is None):
+        issues.append("Supply both statement dates or neither.")
+    if body.start and body.end:
+        period(body.start)
+        period(body.end)
+        if body.start > body.end or any(
+            not body.start <= entry.day <= body.end for entry, _, _ in prepared
+        ):
+            issues.append("Check statement dates against all included transactions.")
+    if (
+        not excluded
+        and details.get("start")
+        and details.get("end")
+        and body.start
+        and body.end
+    ):
+        if (
+            body.start.isoformat() != details["start"]
+            or body.end.isoformat() != details["end"]
+        ):
+            issues.append(
+                "Coverage dates differ from the document. Clear both dates to record it as unverified."
+            )
+    if not excluded and details.get("opening") and details.get("closing"):
+        if m.opening is None or m.closing is None:
+            issues.append(
+                "Map the detected opening and closing balances before posting."
+            )
+        elif amount(m.opening) != money(details["opening"]) or amount(
+            m.closing
+        ) != money(details["closing"]):
+            issues.append("Balances differ from the source statement.")
+    if not excluded and m.closing is not None and running != factor * amount(m.closing):
         issues.append(
             "Opening balance and movements do not match the stated closing balance."
         )
     if m.closing is not None and m.balance is not None and last and rows[-1]["error"]:
         issues.append("Correct the running balances before confirming.")
-    if prepared and opening is not None:
+    if prepared and opening is not None and not excluded:
         prior = sum(
             int(r.amount)
             for r in con.exec_driver_sql(
@@ -233,35 +314,115 @@ def process(con: Connection, body: Import) -> Row:
             issues.append(
                 "Statement opening differs from the recorded balance. Check earlier activity or the opening balance."
             )
+    overlaps = []
+    if body.start and body.end:
+        overlaps = [
+            r.id
+            for r in con.exec_driver_sql(
+                """SELECT b.id FROM batches b JOIN runs r ON r.batch=b.id
+            LEFT JOIN withdrawals w ON w.batch=b.id WHERE b.account=? AND w.batch IS NULL
+            AND r.starts<=? AND r.ends>=?""",
+                (body.account, body.end.isoformat(), body.start.isoformat()),
+            )
+        ]
     # Hash the preview inputs, including corrections. Revalidate against the live ledger on confirm.
     token = hashlib.sha256(
         (
             VERSION
             + digest
-            + body.model_dump_json(exclude={"data", "confirm", "remember"})
+            + body.model_dump_json(exclude={"data", "password", "confirm", "remember"})
+            + json.dumps([rows, overlaps, details], sort_keys=True)
         ).encode()
     ).hexdigest()
     result: Row = {
         "rows": rows,
         "issues": issues,
+        "overlaps": overlaps,
         "inflow": str(inflow),
         "outflow": str(outflow),
         "opening": str(opening * factor) if opening is not None else None,
-        "closing": str(running * factor) if running is not None else None,
-        "token": token if len(prepared) == len(rows) and not issues else None,
+        "closing": str(running * factor)
+        if running is not None and not excluded
+        else None,
+        "token": token
+        if len(prepared) + len(excluded) == len(rows) and not issues
+        else None,
+        "partial": bool(excluded),
+        "linked": sum(isinstance(r.get("decision"), int) for r in rows),
     }
     if body.confirm is None:
         return result
     if body.confirm != result["token"]:
         raise Problem("Recheck the preview and resolve all errors before confirming.")
     mapping = {"columns": m.model_dump(), "header": header, "row": body.header}
+    version = body.version
+    if version is None:
+        version = store(
+            con,
+            Upload(
+                account=body.account,
+                title=filename,
+                category="Statement",
+                institution=acct["institution"],
+                month=(body.start or prepared[0][0].day).isoformat()[:7],
+            ),
+            raw,
+            filename,
+        )
+    revision = con.exec_driver_sql(
+        "SELECT count(*)+1 FROM runs WHERE version=?", (version,)
+    ).scalar_one()
+    # The legacy unique batch digest is now a run key; versions own the actual file digest.
     batch = con.exec_driver_sql(
         """INSERT INTO batches(account,digest,filename,original,mapping,parser)
          VALUES(?,?,?,?,?,?) RETURNING id""",
-        (body.account, digest, body.filename, raw, json.dumps(mapping), VERSION),
+        (
+            body.account,
+            f"{digest}:{revision}",
+            filename,
+            b"",
+            json.dumps(mapping),
+            extracted["parser"],
+        ),
     ).scalar_one()
+    summary = {
+        key: val for key, val in extracted.items() if key not in ("rows", "meta")
+    }
+    summary.update(
+        start=min(e.day for e, _, _ in prepared).isoformat(),
+        end=max(e.day for e, _, _ in prepared).isoformat(),
+        mapping=mapping,
+    )
+    con.exec_driver_sql(
+        "INSERT INTO runs VALUES(?,?,?,?,?,?,?)",
+        (
+            batch,
+            version,
+            revision,
+            body.start.isoformat() if body.start else None,
+            body.end.isoformat() if body.end else None,
+            bool(excluded),
+            json.dumps(summary),
+        ),
+    )
+    by_row = {r["row"]: r for r in rows}
     for entry, n, evidence in prepared:
-        record(con, entry, batch=batch, row=n, evidence=evidence)
+        choice = by_row[n]["decision"]
+        linked = isinstance(choice, int)
+        event = (
+            choice
+            if linked
+            else record(con, entry, batch=batch, row=n, evidence=evidence)
+        )
+        con.exec_driver_sql(
+            "INSERT INTO observations VALUES(?,?,?,?,?)",
+            (batch, n, event, "link" if linked else "new", json.dumps(evidence)),
+        )
+    for n in excluded:
+        con.exec_driver_sql(
+            "INSERT INTO observations VALUES(?,?,NULL,'exclude',?)",
+            (batch, n, json.dumps(by_row[n])),
+        )
     if body.remember:
         con.exec_driver_sql(
             "INSERT INTO mappings VALUES(?,?,?) ON CONFLICT(account,signature) DO UPDATE SET mapping=excluded.mapping",
@@ -271,9 +432,12 @@ def process(con: Connection, body: Import) -> Row:
                 m.model_dump_json(exclude={"opening", "closing"}),
             ),
         )
-    audit(con, "import", {"batch": batch, "count": len(rows)})
+    audit(con, "import", {"batch": batch, "count": len(prepared)})
     return {
         "batch": batch,
-        "count": len(rows),
-        "periods": sorted({r["period"] for r in rows}),
+        "count": len(prepared) - result["linked"],
+        "linked": result["linked"],
+        "excluded": len(excluded),
+        "version": version,
+        "periods": sorted({r["period"] for r in rows if "period" in r}),
     }
