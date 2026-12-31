@@ -22,6 +22,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app import database as db
 from app.domain import ChangePassword, Profile, SelectPeriod, Setup, Unlock
+from app.finance.api import routes
+from app.finance.schemas import Problem
 from app.security import content_policy
 from app.session import Session
 from app.storage import HOME, Workspace, system_store
@@ -63,15 +65,28 @@ def create_app(workspace: Workspace, port: int = PORT) -> FastAPI:
     api = APIRouter(prefix="/api/v1")
     app.state.session = session
 
+    @app.exception_handler(Problem)
+    async def invalid_finance(_: Request, exc: Problem) -> Response:
+        return JSONResponse({"detail": str(exc)}, 422)
+
     @app.exception_handler(RequestValidationError)
     async def invalid(_: Request, exc: RequestValidationError) -> Response:
-        field = exc.errors()[0]["loc"][-1]
+        issue = exc.errors()[0]
+        field = issue["loc"][-1]
+        cause = issue.get("ctx", {}).get("error")
+        if isinstance(cause, Problem):
+            return JSONResponse({"detail": str(cause)}, 422)
         message = {
             "dob": "Check your date of birth.",
             "pan": "Check the PAN format.",
             "name": "Enter a valid name.",
             "password": "Check your password length.",
             "replacement": "Use at least 12 characters.",
+            "day": "Choose a valid transaction date or map its column.",
+            "description": "Enter a description or map its column.",
+            "header": "Choose a header row between 1 and 100.",
+            "suffix": "Enter the last four digits.",
+            "recovery": "Use a backup passphrase of 12–256 characters.",
         }.get(str(field), "Check the entered details.")
         return JSONResponse({"detail": message}, 422)
 
@@ -91,7 +106,10 @@ def create_app(workspace: Workspace, port: int = PORT) -> FastAPI:
             ):
                 return JSONResponse({"detail": "Refresh Finora and try again."}, 403)
             size = req.headers.get("content-length", "")
-            if not size.isdecimal() or len(size) > 6 or int(size) > 16384:
+            limit = {"/api/v1/imports": 8_000_000, "/api/v1/restore": 86_000_000}.get(
+                req.url.path, 16384
+            )
+            if not size.isdecimal() or len(size) > 8 or int(size) > limit:
                 return JSONResponse({"detail": "Request too large."}, 413)
             if req.headers.get("content-type", "").split(";")[0] != "application/json":
                 return JSONResponse({"detail": "JSON required."}, 415)
@@ -237,6 +255,7 @@ def create_app(workspace: Workspace, port: int = PORT) -> FastAPI:
                 ) from None
             return login(res, key, p)
 
+    api.include_router(routes(workspace, session, authorise, authenticate))
     app.include_router(api)
     if STATIC.is_dir():
         app.mount("/", StaticFiles(directory=STATIC, html=True))

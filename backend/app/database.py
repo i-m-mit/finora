@@ -1,8 +1,11 @@
 """SQLCipher is mandatory. Connections are short-lived and never pooled."""
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from shutil import copyfileobj
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from alembic import command
@@ -69,8 +72,26 @@ def migrate(con: Connection, path: Path) -> None:
         if current == head:
             return
         # No writes have happened yet, and BEGIN IMMEDIATE excludes other writers.
-        with path.with_suffix(f".{current}.bak").open("xb") as snapshot:
-            snapshot.write(path.read_bytes())
+        # A failed upgrade can be retried without overwriting the first snapshot.
+        if current is None or not current.isalnum():
+            raise RuntimeError("Unrecognised migration identifier")
+        target = path.with_suffix(f".{current}.bak")
+        with NamedTemporaryFile(
+            dir=path.parent, suffix=".bak", delete=False
+        ) as snapshot:
+            temp = Path(snapshot.name)
+            if target.exists():
+                target = temp
+            try:
+                with path.open("rb") as source:
+                    copyfileobj(source, snapshot)
+                snapshot.flush()
+                os.fsync(snapshot.fileno())
+                if temp != target:
+                    temp.rename(target)
+            except BaseException:
+                temp.unlink(missing_ok=True)
+                raise
     command.upgrade(config, "head")
 
 

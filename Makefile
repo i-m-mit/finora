@@ -34,3 +34,7 @@ e2e:
 backup restore:
 	@case "$$FILE" in /*) ;; *) echo 'Use FILE=/absolute/path/to/backup.finora'; exit 1 ;; esac
 	cd backend && $(PY) -m app.recovery $@ "$$FILE"
+
+.PHONY: test-ledger test-imports test-dashboard test-backup
+test-ledger test-imports test-dashboard test-backup:
+	cd backend && $(PY) -m pytest -q tests/test_finance.py -k $(@:test-%=%)

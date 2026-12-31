@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ArrowRight,
   LayoutDashboard,
   Settings,
   LockKeyhole,
@@ -9,13 +8,17 @@ import {
   Sun,
   Moon,
   PanelLeft,
-  ShieldCheck,
-  Wallet,
-  ChartNoAxesCombined,
+  CreditCard,
+  FileSpreadsheet,
+  ListOrdered,
   Landmark,
   ChevronDown,
   CalendarDays,
 } from "lucide-react";
+import { Finance } from "../finance/Finance";
+import { Backup } from "../finance/Backup";
+import type { Page } from "../finance/model";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Logo } from "./Brand";
 import { Personal, Income, Password, Minutes } from "./Fields";
 import {
@@ -121,7 +124,15 @@ export function Workspace({
   enter: (p: Saved) => void;
   lock: () => void;
 }) {
-  const [settings, setSettings] = useState(false);
+  const [page, setPage] = useState<Page>("Dashboard");
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, gcTime: 0, staleTime: 10000 },
+        },
+      }),
+  );
   const [compact, collapse] = useState(false);
   const [notice, notify] = useState("");
   const [error, fail] = useState("");
@@ -155,8 +166,9 @@ export function Workspace({
       wait(false);
     }
   };
-  function navigate(page: boolean) {
-    setSettings(page);
+  function navigate(page: Page) {
+    setPage(page);
+    window.scrollTo(0, 0);
     notify("");
     fail("");
   }
@@ -175,14 +187,18 @@ export function Workspace({
           {(
             [
               ["Dashboard", LayoutDashboard],
+              ["Import centre", FileSpreadsheet],
+              ["Transactions", ListOrdered],
+              ["Bank accounts", Landmark],
+              ["Credit cards", CreditCard],
               ["Settings", Settings],
             ] as const
-          ).map(([label, Icon], i) => (
+          ).map(([label, Icon]) => (
             <button
               key={String(label)}
               aria-label={String(label)}
-              className={settings === (i === 1) ? "selected" : ""}
-              onClick={() => navigate(i === 1)}
+              className={page === label ? "selected" : ""}
+              onClick={() => navigate(label)}
             >
               <Icon />
               <span>{String(label)}</span>
@@ -237,7 +253,7 @@ export function Workspace({
         </header>
         <main className="inner">
           <div className="eyebrow">{years[user.period]}</div>
-          <h1>{settings ? "Settings" : "Financial overview"}</h1>
+          <h1>{page === "Dashboard" ? "Financial overview" : page}</h1>
           {error && <p role="alert">{error}</p>}
           {notice && (
             <p className="notice" role="status">
@@ -245,59 +261,22 @@ export function Workspace({
             </p>
           )}
           <fieldset disabled={busy}>
-            {settings ? (
-              <Preferences key={user.period} user={user} save={save} />
-            ) : (
+            {page === "Settings" ? (
               <>
-                <div className="summary">
-                  {(
-                    ["Gross income", "Expenditure", "Net cash flow"] as const
-                  ).map((title, i) => {
-                    const Icon = [Landmark, Wallet, ChartNoAxesCombined][i]!;
-                    return (
-                      <article className="panel" key={title}>
-                        <Icon />
-                        <h3>{title}</h3>
-                        <strong>{user.private ? "••••" : "—"}</strong>
-                        <p>No records yet</p>
-                      </article>
-                    );
-                  })}
-                </div>
-                <div className="panels">
-                  <article className="panel">
-                    <h2>Income sources</h2>
-                    {user.sources.length ? (
-                      <ul>
-                        {user.sources.map((s) => (
-                          <li key={s}>
-                            {s}
-                            <small>Review required</small>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>No income sources selected for this year.</p>
-                    )}
-                    <button className="back" onClick={() => navigate(true)}>
-                      Edit profile <ArrowRight />
-                    </button>
-                  </article>
-                  <article className="panel">
-                    <ShieldCheck />
-                    <h2>Local protection</h2>
-                    <p>
-                      Your profile is encrypted on this Mac. Finora locks after{" "}
-                      {user.minutes} minute{user.minutes === 1 ? "" : "s"} of
-                      inactivity.
-                    </p>
-                  </article>
-                </div>
-                <p className="hint">
-                  This version supports profile setup and security. Transaction
-                  imports and tax calculations aren’t available yet.
-                </p>
+                <Preferences key={user.period} user={user} save={save} />
+                <article className="panel">
+                  <Backup />
+                </article>
               </>
+            ) : (
+              <QueryClientProvider client={client}>
+                <Finance
+                  key={user.period}
+                  page={page}
+                  navigate={navigate}
+                  user={user}
+                />
+              </QueryClientProvider>
             )}
           </fieldset>
         </main>

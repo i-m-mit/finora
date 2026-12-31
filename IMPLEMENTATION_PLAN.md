@@ -1,6 +1,8 @@
 # Finora implementation plan
 Approved roadmap · 30 December 2026. Single-user, local-first personal accounting and Indian ITR preparation. Each phase ends in a usable product; verify the listed exit conditions before declaring completion. See [architecture](ARCHITECTURE.md), [schema](DATABASE_SCHEMA.md), [security](SECURITY.md), [testing](TESTING.md) and [live status](PROGRESS.md).
 
+Milestone status, 31 December 2026: Phases 0–2 complete. Next: Phase 3. Verification results and outstanding constraints are in [progress](PROGRESS.md).
+
 | Phase | Scope and acceptance | Verification target | Complexity / 5 |
 |---|---|---|---|
 | 0 Discovery | Inspect workspace, document constraints, trust boundaries, sources and risks. | git status, environment inspection | 2 |

@@ -3,12 +3,27 @@ name = "finora"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
- "fastapi", "uvicorn", "sqlalchemy>=2,<3", "alembic", "sqlcipher3>=0.7",
- "cryptography>=45", "keyring", "pydantic>=2", "python-multipart"
+ "fastapi",
+ "uvicorn",
+ "sqlalchemy>=2,<3",
+ "alembic",
+ "sqlcipher3>=0.7",
+ "cryptography>=45",
+ "keyring",
+ "pydantic>=2",
+ "python-multipart",
+ "defusedxml>=0.7.1",
 ]
 
 [dependency-groups]
-dev = ["pytest", "httpx", "mypy", "ruff"]
+dev = [
+    "pytest",
+    "httpx",
+    "mypy",
+    "ruff",
+    "openpyxl>=3.1.5",
+    "types-defusedxml>=0.7.0.20261226",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

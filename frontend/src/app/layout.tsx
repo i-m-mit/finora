@@ -3,6 +3,7 @@ import "@fontsource-variable/inter/index.css";
 import "@fontsource/lora/latin-400.css";
 import "@fontsource/lora/latin-400-italic.css";
 import "./globals.css";
+import "./finance.css";
 export const metadata: Metadata = {
   title: "Finora · Personal finance",
   description: "Your personal digital accountant",

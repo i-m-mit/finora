@@ -18,6 +18,11 @@ export async function request<T>(
     headers: { "Content-Type": "application/json", "X-Finora-CSRF": csrf },
     body: JSON.stringify(body),
   });
+  if (
+    response.ok &&
+    response.headers.get("content-type") === "application/octet-stream"
+  )
+    return (await response.blob()) as T;
   const data = await response.json();
   if (!response.ok)
     throw new ApiError(data.detail || "Please try again.", response.status);

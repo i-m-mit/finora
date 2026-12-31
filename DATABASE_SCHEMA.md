@@ -1,5 +1,5 @@
 # Schema and integrity
-Phase 1 migrations are the executable schema. Use immutable period IDs, inclusive start/end business dates and separate labels for FY/AY and tax year. Keep tax profile and income sources per period, preferences per owner. Audit changes in the same transaction as state updates. Session tokens are not persistent.
+Alembic migrations are the executable schema. Use immutable period IDs, inclusive start/end business dates and separate labels for FY/AY and tax year. Keep tax profile and income sources per period, preferences per owner. Audit changes in the same transaction as state updates. Session tokens are not persistent.
 
 ## Target relationships (later entities are design only)
 ```mermaid
@@ -32,3 +32,12 @@ Bank and card subtypes share account identity; statements and balance snapshots 
 
 ## Implemented revision 0001
 [Migration](backend/migrations/versions/0001_foundation.py) creates periods, singleton person, preferences, tax_profiles, income_sources and audit_log. A period/source composite key prevents repeated selections. Preferences select the active year. Audit snapshots record settings and source changes without the PAN. Password change requests are recorded, not passwords. Alembic receives an already keyed SQLAlchemy connection. Migration runs on setup, unlock or restore, never on an unkeyed production database. Existing revisions are copied as encrypted snapshots before upgrades.
+
+## Implemented revision 0002
+[Ledger migration](backend/migrations/versions/0002_ledger.py) adds:
+- `accounts`: unique display name, institution, suffix, type, opening date, integer paise in account details, archive flag and optimistic version. Nonzero openings post against opening equity. Metadata changes are audited.
+- `batches`: exact original bytes, unique SHA-256, filename, mapping and parser version. `mappings` remembers optional preferences by account and header signature, excluding statement balances.
+- `events`: stable identity and original evidence for an opening, manual entry or imported observation. Manual create requests have unique retry IDs. Imported rows use a unique batch + source row, not a date/amount key.
+- `journal` and `lines`: each posting has one account line plus one or more counterpart lines. Debit is positive, credit negative. Categories live on counterpart splits. Posting checks zero sum, line count and period. Triggers protect posted entries, lines, batches and events against mutation. Corrections append a full inverse then a replacement in one transaction. A reversal alone removes the old posting from `current_entries`, not from history.
+
+The initial chart uses account subledgers, equity, income, expenses, investments and clearing for review, transfers, card payments and adjustments. There is no tax fact or cross-file reconciliation inferred here. Raw source and audit snapshots preserve input text; derived amounts are exact integer paise.
